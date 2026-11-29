@@ -1591,6 +1591,32 @@
       return padSlot2(pt.qrSlot || pt.bed);
     }
 
+    function isTrackStaffEnabledForSession(sessionId) {
+      const sid = sessionId || getCurrentSessionId();
+      const map = state && state.settings && state.settings.sessionTrackStaff;
+      if (map && typeof map[sid] === 'boolean') return map[sid];
+      return Boolean(state && state.settings && state.settings.trackStaffAssignment !== false);
+    }
+
+    function toggleSessionTrackStaff(sessionId, checked) {
+      if (!state.settings.sessionTrackStaff || typeof state.settings.sessionTrackStaff !== 'object') {
+        state.settings.sessionTrackStaff = {};
+      }
+      state.settings.sessionTrackStaff[sessionId] = Boolean(checked);
+      if (sessionId === getCurrentSessionId()) {
+        state.settings.trackStaffAssignment = Boolean(checked);
+      }
+      persistState(true);
+      renderWorkspace();
+      if (document.getElementById('settingsModal')?.classList.contains('open')) {
+        renderSettingsTabContent();
+      }
+      const meta = getSessionMeta(sessionId);
+      showToast(checked
+        ? `👷 已開啟「${meta.location} ${meta.shortLabel}」運動選定助理功能`
+        : `⚡ 已關閉「${meta.location} ${meta.shortLabel}」運動選定助理（點選運動直接開始倒數）`);
+    }
+
     function getSessionEmailList(sessionId) {
       const map = (state && state.settings && state.settings.sessionEmails) || {};
       const raw = map[sessionId];
@@ -1663,6 +1689,13 @@
         showTrialKeyButton: true,
         voiceEnabled: true,
         trackStaffAssignment: true,
+        sessionTrackStaff: {
+          C3_S1: true,
+          C3_S2: true,
+          C3_S3: true,
+          C3_S4: true,
+          L5_PM: true
+        },
         therapists: ['江', '馬', '陳', '李'],
         assistants: ['A', 'B', 'C', 'G', 'H', 'J', 'K', 'R', 'Y'],
         aids: ['W/C', 'Frame', 'Rollator', 'Quad', 'Stick', 'Unaided'],
@@ -2456,6 +2489,14 @@
       if (!Array.isArray(s.settings.earlyReasons)) s.settings.earlyReasons = [...def.earlyReasons];
       if (!Array.isArray(s.settings.exerciseLibrary) || !s.settings.exerciseLibrary.length) s.settings.exerciseLibrary = createDefaultExerciseLibrary();
       if (typeof s.settings.trackStaffAssignment !== 'boolean') s.settings.trackStaffAssignment = true;
+      if (!s.settings.sessionTrackStaff || typeof s.settings.sessionTrackStaff !== 'object') {
+        s.settings.sessionTrackStaff = {};
+      }
+      GYM_SESSION_CATALOG.forEach(m => {
+        if (typeof s.settings.sessionTrackStaff[m.id] !== 'boolean') {
+          s.settings.sessionTrackStaff[m.id] = s.settings.trackStaffAssignment;
+        }
+      });
       if (typeof s.settings.showTrialKeyButton !== 'boolean') s.settings.showTrialKeyButton = true;
       if (typeof s.settings.exerciseEditSyncAll !== 'boolean') s.settings.exerciseEditSyncAll = false;
       if (!Array.isArray(s.onDutyTransport)) s.onDutyTransport = [];
@@ -3008,7 +3049,7 @@
 
       const r = getRiskInfo(pt);
       const surnameStr = getSurnameTitle(pt);
-      const trackStaff = state.settings.trackStaffAssignment;
+      const trackStaff = isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt));
       const walkDone = (pt.walkLogs || []).length > 0;
       const totalWalkDist = (pt.walkLogs || []).reduce((s, w) => s + (Number(w.dist) || 0), 0);
 
@@ -3113,7 +3154,7 @@
     function mobileStartEx(ptId, exId) {
       const { pt, ex } = getPtEx(ptId, exId);
       if (!pt || !ex) return;
-      if (state.settings.trackStaffAssignment && mobileStaffSelected.length === 0) {
+      if (isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt)) && mobileStaffSelected.length === 0) {
         showToast('請先在上方點選你的助理代號（可多選）');
         return;
       }
@@ -3235,7 +3276,7 @@
       const tCol = getTherapistColor(pt.therapist);
       const walkDone = (pt.walkLogs || []).length > 0;
       const showNote = Boolean(pt.showNoteOnTv && pt.specialNote && pt.specialNote.trim());
-      const trackStaff = state.settings.trackStaffAssignment;
+      const trackStaff = isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt));
 
       const effectiveRowH = rowH;
       const totalChars = exList.reduce((acc, ex) => acc + Array.from(ex.name).length + (ex.note ? Math.min(8, Array.from(ex.note).length * 0.75) : 0) + (ex.status === 'running' ? 6 : 1), 0) || 4;
@@ -3405,7 +3446,14 @@
               return `<button class="filter-chip ${act ? 'active' : ''}" style="${act ? `background:${col}; border-color:${col};` : `border-color:${col}; color:${col};`}" onclick="therapistFilter='${esc(t)}'; renderWorkspace();">${esc(t)}</button>`;
             }).join('')}
           </div>
-          <button class="btn-primary" onclick="openPatientEditor(null)">＋ 新增病人</button>
+          <div style="display:inline-flex; align-items:center; gap:6px;">
+            ${(() => {
+              const curSid = getCurrentSessionId();
+              const isOn = isTrackStaffEnabledForSession(curSid);
+              return `<button type="button" class="seg-btn ${isOn ? 'active' : ''}" style="${isOn ? 'background:#0f766e; border-color:#0f766e; color:#fff;' : ''}" onclick="toggleSessionTrackStaff('${curSid}', ${!isOn})" title="獨立開關本節運動開始／結束是否需要選定助理">${isOn ? '👷 本節運動需選助理：開' : '⚡ 本節運動免選助理'}</button>`;
+            })()}
+            <button class="btn-primary" onclick="openPatientEditor(null)">＋ 新增病人</button>
+          </div>
         </div>
 
         ${renderGroup('① 等待開始', 'waiting', groups.waiting)}
@@ -3424,7 +3472,7 @@
       const walkDone = (pt.walkLogs || []).length > 0;
       const totalWalkDist = (pt.walkLogs || []).reduce((s, w) => s + (Number(w.dist) || 0), 0);
       const bpCnt = (pt.bpLogs || []).length;
-      const trackStaff = state.settings.trackStaffAssignment;
+      const trackStaff = isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt));
 
       const pickerHtml = isPickerOpen ? `
         <div class="tr-inline-picker">
@@ -3559,7 +3607,7 @@
       const { pt, ex } = getPtEx(ptId, exId);
       if (!pt || !ex) return;
 
-      if (!state.settings.trackStaffAssignment) {
+      if (!isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt))) {
         unlockAudio();
         ex.status = 'running';
         ex.startStaffList = [];
@@ -3587,7 +3635,7 @@
 
       document.getElementById('startModalTitle').textContent = `開始運動：${pt.bed}號床 — ${ex.name}`;
       document.getElementById('startModalInfo').innerHTML = `<strong>${esc(pt.bed)}號床 ${esc(pt.name)}</strong>｜運動：<strong>${esc(ex.name)}</strong> ${ex.note ? `(${esc(ex.note)})` : ''}`;
-      document.getElementById('startStaffSection').style.display = state.settings.trackStaffAssignment ? 'flex' : 'none';
+      document.getElementById('startStaffSection').style.display = isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt)) ? 'flex' : 'none';
       syncStartDurationUI();
       renderStartStaffGrid();
       openModal('startModal');
@@ -3617,7 +3665,7 @@
     function confirmStartExercise(directDone) {
       const { pt, ex } = getPtEx(uiCtx.patientId, uiCtx.exId);
       if (!pt || !ex) return;
-      if (state.settings.trackStaffAssignment && uiCtx.selectedStartStaff.length === 0) {
+      if (isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt)) && uiCtx.selectedStartStaff.length === 0) {
         showToast('請至少點選一位負責助理');
         return;
       }
@@ -3690,7 +3738,7 @@
         <strong>${esc(pt.bed)}號床 ${esc(pt.name)}</strong>｜運動：<strong>${esc(ex.name)}</strong>｜實際時間：<strong class="tabular">${formatMMSS(m.elapsedSec)}</strong>
       `;
 
-      document.getElementById('finishStaffSection').style.display = state.settings.trackStaffAssignment ? 'flex' : 'none';
+      document.getElementById('finishStaffSection').style.display = isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt)) ? 'flex' : 'none';
       renderFinishStaffGrid();
 
       document.getElementById('earlyReasonWrap').style.display = isEarly ? 'flex' : 'none';
@@ -3830,7 +3878,7 @@
       document.getElementById('walkModalTitle').textContent = `🚶 ${pt.bed}號床 — 步行訓練紀錄`;
       document.getElementById('walkDistInput').value = '';
       document.getElementById('walkAssistInput').value = `${pt.aid} (${pt.assist})`;
-      document.getElementById('walkStaffSection').style.display = state.settings.trackStaffAssignment ? 'flex' : 'none';
+      document.getElementById('walkStaffSection').style.display = isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt)) ? 'flex' : 'none';
       renderWalkStaffGrid();
       renderWalkLogList(pt);
       openModal('walkModal');
@@ -3853,7 +3901,7 @@
       const dist = parseFloat(document.getElementById('walkDistInput').value);
       const assist = document.getElementById('walkAssistInput').value.trim() || `${pt.aid} (${pt.assist})`;
       if (!dist || dist <= 0) { showToast('請輸入步行距離（米）'); return; }
-      if (state.settings.trackStaffAssignment && uiCtx.selectedWalkStaff.length === 0) { showToast('請選擇至少一位協助同事'); return; }
+      if (isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt)) && uiCtx.selectedWalkStaff.length === 0) { showToast('請選擇至少一位協助同事'); return; }
 
       pt.walkLogs.push({
         id: uid('wk'),
@@ -5050,7 +5098,7 @@
                   ${doneEx.map(ex => {
                     const m = computeExMetrics(ex, pt);
                     const stMap = { completed: '完成', early_stopped: '提早結束', running: '進行中', paused: '暫停', pending: '未做' };
-                    const staffStr = state.settings.trackStaffAssignment
+                    const staffStr = isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt))
                       ? `${formatStaffList(ex.startStaffList)}${ex.endStaffList && formatStaffList(ex.endStaffList) !== formatStaffList(ex.startStaffList) ? ' → ' + formatStaffList(ex.endStaffList) : ''}`
                       : '-';
                     const bpStr = sortBpChronologically(ex.bpRecords || []).map(b => `${b.time ? `[${b.time}] ` : ''}${b.label}: ${b.sbp}/${b.dbp} HR${b.hr}`).join('； ');
@@ -5068,7 +5116,7 @@
                     <td><strong>🚶 步行訓練</strong></td>
                     <td>${pt.walkLogs.length ? `完成 (${pt.walkLogs.length}次)` : '未做'}</td>
                     <td class="tabular">${pt.walkLogs.length ? pt.walkLogs.map(w => w.dist + 'm').join(' + ') : '-'}</td>
-                    <td>${state.settings.trackStaffAssignment && pt.walkLogs.length ? esc(pt.walkLogs.map(w => formatStaffList(w.staffList)).join('；')) : '-'}</td>
+                    <td>${isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt)) && pt.walkLogs.length ? esc(pt.walkLogs.map(w => formatStaffList(w.staffList)).join('；')) : '-'}</td>
                     <td>${esc(pt.aid)} (${esc(pt.assist)})</td>
                   </tr>
                 </tbody>
@@ -5416,11 +5464,22 @@
             </label>
           </div>
           <div class="settings-section">
-            <div class="settings-section-title">👷 助理記錄與看板設定</div>
-            <label class="toggle-switch">
-              <input type="checkbox" ${s.trackStaffAssignment ? 'checked' : ''} onchange="state.settings.trackStaffAssignment=this.checked; persistState(true); renderWorkspace();" />
-              <span>記錄及顯示誰 Set up 及結束運動（關閉後：點選運動直接一鍵倒數，並隱藏所有助理代號）</span>
-            </label>
+            <div class="settings-section-title">👷 各節 Gym 運動選定助理獨立設定（點選運動時是否需選擇負責助理）</div>
+            <div class="field-hint">可按不同場地與節數獨立開關：開啟時點選運動需選擇負責助理並顯示代號；關閉時點選運動直接一鍵開始倒數。</div>
+            <div style="display:flex; flex-direction:column; gap:6px; background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px;">
+              ${GYM_SESSION_CATALOG.map(m => {
+                const isOn = isTrackStaffEnabledForSession(m.id);
+                return `
+                  <label class="toggle-switch" style="justify-content:space-between; padding:4px 2px; border-bottom:1px solid #f1f5f9;">
+                    <span>🏥 <strong>${esc(m.location)} — ${esc(m.label)}</strong></span>
+                    <span style="display:inline-flex; align-items:center; gap:6px;">
+                      <input type="checkbox" ${isOn ? 'checked' : ''} onchange="toggleSessionTrackStaff('${m.id}', this.checked)" />
+                      <span style="color:${isOn ? '#0f766e' : '#64748b'};">${isOn ? '需選定助理' : '免選助理（一鍵開始）'}</span>
+                    </span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
             <div class="form-grid">
               <div class="field-group">
                 <label class="field-label">系統標題</label>
