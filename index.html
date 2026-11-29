@@ -927,7 +927,7 @@
         <div class="brand-title" id="topbarTitle">復康運動室電子看板與排程系統</div>
         <div class="brand-sub">
           <span id="topbarSub">今日排程</span>
-          <span id="syncStatusPill" class="sync-pill">💾 準備連線雲端...</span>
+          <span id="syncStatusPill" class="sync-pill" style="cursor:pointer;" onclick="openSettingsModal('firebase');">💾 準備連線雲端...</span>
         </div>
       </div>
     </div>
@@ -1762,6 +1762,98 @@
     /* ========================================================================
        Firebase 全設定＋去識別化排程（支援「姓X名」雲端同步）
        ======================================================================== */
+    /* ========================================================================
+       AES-256-GCM 僅針對「病人全名」加密模組（其餘排程明文同步、免解鎖畫面）
+       ======================================================================== */
+    const CLOUD_E2EE_PASS_STORAGE_KEY = IS_TRIAL_SANDBOX
+      ? 'rehab_gym_e2ee_pass_sandbox'
+      : 'rehab_gym_e2ee_pass_v1';
+
+    function getCloudEncryptionPassword() {
+      try {
+        return localStorage.getItem(CLOUD_E2EE_PASS_STORAGE_KEY) || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function setCloudEncryptionPassword(pass) {
+      try {
+        const clean = String(pass || '').trim();
+        if (clean) localStorage.setItem(CLOUD_E2EE_PASS_STORAGE_KEY, clean);
+        else localStorage.removeItem(CLOUD_E2EE_PASS_STORAGE_KEY);
+      } catch (e) {}
+    }
+
+    function bytesToBase64(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function base64ToBytes(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    async function deriveAes256Key(password, saltBytes) {
+      const enc = new TextEncoder();
+      const keyMaterial = await window.crypto.subtle.importKey(
+        'raw',
+        enc.encode(password),
+        { name: 'PBKDF2' },
+        false,
+        ['deriveKey']
+      );
+      return await window.crypto.subtle.deriveKey(
+        {
+          name: 'PBKDF2',
+          salt: saltBytes,
+          iterations: 120000,
+          hash: 'SHA-256'
+        },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function encryptNameAes256(fullName, password) {
+      const enc = new TextEncoder();
+      const salt = window.crypto.getRandomValues(new Uint8Array(16));
+      const iv = window.crypto.getRandomValues(new Uint8Array(12));
+      const aesKey = await deriveAes256Key(password, salt);
+      const cipherBuffer = await window.crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        aesKey,
+        enc.encode(String(fullName || ''))
+      );
+      return {
+        alg: 'AES-256-GCM',
+        salt: bytesToBase64(salt),
+        iv: bytesToBase64(iv),
+        ct: bytesToBase64(new Uint8Array(cipherBuffer))
+      };
+    }
+
+    async function decryptNameAes256(encObj, password) {
+      if (!encObj || !encObj.salt || !encObj.iv || !encObj.ct) return '';
+      const dec = new TextDecoder();
+      const salt = base64ToBytes(encObj.salt);
+      const iv = base64ToBytes(encObj.iv);
+      const ciphertext = base64ToBytes(encObj.ct);
+      const aesKey = await deriveAes256Key(password, salt);
+      const plainBuffer = await window.crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv },
+        aesKey,
+        ciphertext
+      );
+      return dec.decode(plainBuffer);
+    }
+
     let fbDb = null;
     let fbRef = null;
     let fbConnected = false;
@@ -1833,25 +1925,27 @@
         const FIXED_ROOM = ACTIVE_CLOUD_ROOM;
         fbRef = fbDb.ref(`rehab_boards/${FIXED_ROOM}`);
 
-        fbRef.on('value', (snap) => {
+        fbRef.on('value', async (snap) => {
           const isFirstSync = !hasInitialRemoteSync;
           fbConnected = true;
           hasInitialRemoteSync = true;
-          updateSyncPill('online', '☁️ 已同步雲端');
           const remote = snap.val();
 
-          // 雲端為空時不自動把本地原始資料推上去覆蓋，避免新裝置洗掉資料
-          if (!remote) return;
+          if (!remote) {
+            updateSyncPill('online', getCloudEncryptionPassword() ? '🔐 已同步（全名已加密）' : '☁️ 已同步（全名不存雲端）');
+            return;
+          }
 
-          // 首次連線無條件信任雲端資料，之後才比較 updatedAt
           if (!isFirstSync && remote.updatedAt && remote.updatedAt <= (state._lastUpdatedAt || 0)) return;
           isApplyingRemoteUpdate = true;
-          mergeRemoteState(remote);
+          await mergeRemoteStateAsync(remote);
           persistLocalOnly();
           renderWorkspace();
           if (document.getElementById('settingsModal')?.classList.contains('open')) {
             renderSettingsTabContent();
           }
+          const hasPass = Boolean(getCloudEncryptionPassword());
+          updateSyncPill('online', hasPass ? '🔐 已同步（全名已加密）' : '☁️ 已同步（全名不存雲端）');
           isApplyingRemoteUpdate = false;
         }, () => {
           fbConnected = false;
@@ -1863,8 +1957,8 @@
     }
 
 
-    /** 把全部系統設定＋去識別化排程上傳至 Firebase（絕不上傳全名，僅上傳「姓X名」） */
-    function pushStateToFirebase() {
+    /** 上傳至 Firebase：除全名外其餘資料不加密；若已設密碼則僅用 AES-256 加密全名，未設密碼則完全不上傳全名（僅存「姓X名」） */
+    async function pushStateToFirebase() {
       if (!fbRef || isApplyingRemoteUpdate || !hasInitialRemoteSync) return;
       const now = Date.now();
       state._lastUpdatedAt = now;
@@ -1872,15 +1966,29 @@
       const syncableSettings = Object.assign({}, state.settings);
       delete syncableSettings.firebaseConfigText;
 
-      const safePatients = state.patients.map(pt => {
+      const namePass = getCloudEncryptionPassword();
+      const canEncryptName = Boolean(namePass && window.crypto && window.crypto.subtle);
+
+      const syncPatients = await Promise.all(state.patients.map(async (pt) => {
         const masked = maskName(pt.name);
         const sid = getPatientEffectiveSessionId(pt);
+        const rawName = String(pt.name || '').trim();
+        const isRealFullName = Boolean(rawName && !rawName.endsWith('號床') && !rawName.includes('X'));
+        let encFullName = null;
+        if (canEncryptName && isRealFullName) {
+          try {
+            encFullName = await encryptNameAes256(rawName, namePass);
+          } catch (e) {
+            encFullName = null;
+          }
+        }
         return {
           id: pt.id,
           sessionId: sid,
           ward: pt.ward || (getSessionMeta(sid).isL2Fixed ? 'L2' : ''),
           qrSlot: pt.qrSlot || '',
           bed: pt.bed,
+          ...(encFullName ? { encFullName } : {}),
           maskedName: (masked && masked !== '—') ? masked : `${pt.bed}號床`,
           surnameLabel: getSurnameTitle(pt),
           therapist: pt.therapist || '',
@@ -1903,10 +2011,10 @@
           bpLogs: pt.bpLogs || [],
           exercises: pt.exercises || []
         };
-      });
+      }));
 
       ensureSessionTransportMap();
-      fbRef.set({
+      const payload = {
         updatedAt: now,
         date: state.date,
         tvPageSize: state.tvPageSize,
@@ -1914,11 +2022,16 @@
         transportCounter: state.transportCounter,
         sessionTransportState: state.sessionTransportState,
         settings: syncableSettings,
-        patients: safePatients
-      }).catch(() => {});
+        patients: syncPatients
+      };
+
+      try {
+        await fbRef.set(payload);
+        updateSyncPill('online', canEncryptName ? '🔐 已同步（全名已加密）' : '☁️ 已同步（全名不存雲端）');
+      } catch (e) {}
     }
 
-    function mergeRemoteState(remote) {
+    async function mergeRemoteStateAsync(remote) {
       if (remote && typeof remote === 'object') { migrateTouchFloorToStandingTraining(remote); normalizeExerciseCategoriesToZh(remote); }
       state._lastUpdatedAt = remote.updatedAt || Date.now();
       if (remote.tvPageSize !== undefined) state.tvPageSize = Number(remote.tvPageSize);
@@ -1937,21 +2050,34 @@
         });
       }
 
+      const namePass = getCloudEncryptionPassword();
+      const canDecryptName = Boolean(namePass && window.crypto && window.crypto.subtle);
+
       if (Array.isArray(remote.patients)) {
         const localMap = new Map(state.patients.map(p => [p.id, p]));
-        state.patients = remote.patients.map(rp => {
+        state.patients = await Promise.all(remote.patients.map(async (rp) => {
           const lp = localMap.get(rp.id);
           const hasLocalFullName = lp && lp.name && !lp.name.endsWith('號床') && !lp.name.includes('X');
-          const resolvedName = hasLocalFullName
-            ? lp.name
-            : (rp.maskedName || (lp ? lp.name : `${rp.bed}號床`));
+          let decryptedName = '';
+          if (canDecryptName && rp.encFullName) {
+            try {
+              decryptedName = await decryptNameAes256(rp.encFullName, namePass);
+            } catch (e) {
+              decryptedName = '';
+            }
+          }
+          const resolvedName = decryptedName
+            ? decryptedName
+            : (hasLocalFullName
+              ? lp.name
+              : (rp.maskedName || (lp ? lp.name : `${rp.bed}號床`)));
           return {
             ...rp,
             name: resolvedName,
             specialNote: rp.specialNote !== undefined ? rp.specialNote : (lp ? lp.specialNote : ''),
             showNoteOnTv: rp.showNoteOnTv !== undefined ? Boolean(rp.showNoteOnTv) : (lp ? lp.showNoteOnTv : false)
           };
-        });
+        }));
       }
       state = ensureStateIntegrity(state);
     }
@@ -5612,11 +5738,29 @@
       }
 
       if (currentSettingsTab === 'firebase') {
+        const curE2eePass = getCloudEncryptionPassword();
         body.innerHTML = `
+          <div class="settings-section" style="border:1.5px solid #0d9488; background:#f0fdfa;">
+            <div class="settings-section-title" style="color:#0f766e;">
+              <span>🔐 病人「全名」AES-256 加密同步（其餘資料不加密・免鎖屏）</span>
+              <span style="font-size:12px; padding:2px 9px; border-radius:999px; background:${curE2eePass ? '#059669' : '#0284c7'}; color:#fff;">
+                ${curE2eePass ? '✓ 已啟用全名 AES-256 加密' : '未設密碼（全名不上傳雲端，僅顯示「姓X名」）'}
+              </span>
+            </div>
+            <div class="field-hint" style="color:#134e4a;">
+              • <strong>不設密碼（預設）：</strong>全名只保留在輸入該病人的主機瀏覽器，<strong>完全不會上傳至 Firebase 雲端</strong>；任何人在 Firebase 後台或其他裝置都只能看到「姓X名」（如 <code>林X儀</code>），其餘排程與運動正常同步。<br/>
+              • <strong>設定密碼（選用）：</strong>只會用 <strong>AES-256-GCM</strong> 加密病人全名欄位上傳（Firebase 內只看到密文亂碼），只有輸入相同密碼的授權裝置才會還原顯示全名；沒輸入密碼的裝置仍可正常使用看板，只是全名顯示為「姓X名」。
+            </div>
+            <div class="add-inline-row">
+              <input id="inpE2eePass" type="password" class="text-input" style="max-width:260px;" value="${esc(curE2eePass)}" placeholder="選填：輸入全名加密密碼..." />
+              <button type="button" class="btn-primary" style="background:#0f766e;" onclick="saveAndApplyE2eePassword()">🔐 儲存全名加密密碼</button>
+              ${curE2eePass ? `<button type="button" class="btn-secondary" style="color:var(--red); border-color:#fca5a5;" onclick="clearE2eePassword()">清除密碼（改為不上傳全名）</button>` : ''}
+            </div>
+          </div>
           <div class="settings-section">
             <div class="settings-section-title">☁️ Google Firebase Realtime Database 連線狀態</div>
             <div class="field-hint">
-              已內建你的 <code>rehab-gym-sync</code> 新加坡資料庫連線設定。所有系統設定、治療師、運動項目庫及去識別化排程（「姓X名」）皆會自動同步。
+              已內建你的 <code>rehab-gym-sync</code> 新加坡資料庫連線設定。
             </div>
             <div class="field-group">
               <label class="field-label">運動室房間代碼 (Room ID)</label>
@@ -5746,6 +5890,40 @@
       } catch (e) {
         showToast('❌ 測試發信失敗，請檢查網址是否正確');
       }
+    }
+
+    async function saveAndApplyE2eePassword() {
+      const inp = document.getElementById('inpE2eePass');
+      const pw = (inp ? inp.value : '').trim();
+      if (!pw) {
+        showToast('請輸入全名加密密碼');
+        return;
+      }
+      setCloudEncryptionPassword(pw);
+      if (fbRef) {
+        try {
+          const snap = await fbRef.once('value');
+          const remote = snap.val();
+          if (remote) {
+            isApplyingRemoteUpdate = true;
+            await mergeRemoteStateAsync(remote);
+            persistLocalOnly();
+            isApplyingRemoteUpdate = false;
+          }
+        } catch (e) {}
+      }
+      await pushStateToFirebase();
+      renderWorkspace();
+      renderSettingsTabContent();
+      showToast('🔐 已更新全名 AES-256 加密設定並同步雲端！');
+    }
+
+    async function clearE2eePassword() {
+      setCloudEncryptionPassword('');
+      await pushStateToFirebase();
+      renderWorkspace();
+      renderSettingsTabContent();
+      showToast('☁️ 已清除密碼：全名不再上傳雲端（其他裝置僅顯示「姓X名」）');
     }
 
     function saveFirebaseConfig() {
