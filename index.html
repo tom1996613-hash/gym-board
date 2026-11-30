@@ -910,10 +910,57 @@
     .empty-box { text-align: center; padding: 18px 12px; color: var(--text-muted); font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, 0.75); border: 1.5px dashed var(--border-strong); border-radius: 10px; }
 
     @media print {
-      body * { visibility: hidden !important; }
-      #reportModal, #reportModal *, #qrModal, #qrModal * { visibility: visible !important; }
-      #reportModal, #qrModal { position: absolute !important; inset: 0 !important; background: #fff !important; padding: 0 !important; }
-      .modal-footer, .modal-close { display: none !important; }
+      @page { size: A4 portrait; margin: 1cm; }
+      html, body {
+        height: auto !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+      }
+      #topbar, #workspace, #tvFloatBar, #page-lock-overlay, #toastStack,
+      .modal-backdrop:not(.open), .modal-footer, .modal-close, .filter-chips {
+        display: none !important;
+      }
+      .modal-backdrop.open {
+        position: static !important;
+        inset: auto !important;
+        display: block !important;
+        background: #ffffff !important;
+        backdrop-filter: none !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      .modal-backdrop.open .modal-box {
+        width: 100% !important;
+        max-width: none !important;
+        max-height: none !important;
+        height: auto !important;
+        overflow: visible !important;
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+      }
+      .modal-backdrop.open .modal-body {
+        overflow: visible !important;
+        max-height: none !important;
+        height: auto !important;
+        padding: 8px 0 !important;
+      }
+      .rep-therapist-block { break-inside: auto; page-break-inside: auto; margin-bottom: 12px; }
+      .rep-pt-card { break-inside: avoid; page-break-inside: avoid; }
+      .doc-note-box { height: auto !important; min-height: 220px; overflow: visible !important; }
+      #qrModal.open .qr-grid {
+        display: grid !important;
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 8px !important;
+      }
+      #qrModal.open .qr-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        padding: 6px !important;
+        border: 1.5px dashed #475569 !important;
+      }
+      #qrModal.open .qr-card img { width: 112px !important; height: 112px !important; }
+      #qrModal.open .qr-card a { display: none !important; }
     }
     /* ==========================================================================
        網頁部門密碼鎖遮罩
@@ -1930,6 +1977,113 @@
       return dec.decode(plainBuffer);
     }
 
+    /* ========================================================================
+       3 層衝突安全同步合併引擎（設定 / 基層資料 / 實時運動＋離線重連保護）
+       ======================================================================== */
+    let hasPendingOfflineChanges = false;
+
+    const EX_STATUS_RANK = {
+      pending: 0,
+      running: 1,
+      paused: 1,
+      early_stopped: 2,
+      completed: 3
+    };
+
+    function mergeLogsUnionById(arrA, arrB) {
+      const map = new Map();
+      (Array.isArray(arrA) ? arrA : []).forEach(item => {
+        if (item && item.id) map.set(item.id, item);
+      });
+      (Array.isArray(arrB) ? arrB : []).forEach(item => {
+        if (item && item.id) map.set(item.id, item);
+      });
+      return Array.from(map.values());
+    }
+
+    function mergeSingleExerciseSafely(localEx, remoteEx) {
+      if (!localEx) return remoteEx;
+      if (!remoteEx) return localEx;
+
+      // 若是本機明確按下「重做 (reset)」，以較新的 reset 時間戳為準
+      const lReset = Number(localEx._resetAt) || 0;
+      const rReset = Number(remoteEx._resetAt) || 0;
+      const lUpd = Number(localEx._updatedAt) || 0;
+      const rUpd = Number(remoteEx._updatedAt) || 0;
+
+      if (rReset > lUpd && remoteEx.status === 'pending') return remoteEx;
+      if (lReset > rUpd && localEx.status === 'pending') return localEx;
+
+      const lRank = EX_STATUS_RANK[localEx.status] ?? 0;
+      const rRank = EX_STATUS_RANK[remoteEx.status] ?? 0;
+
+      // 規則 1：進度優先（已完成 / 提早結束 > 進行中 / 暫停 > 未開始）
+      let winner;
+      if (lRank > rRank) {
+        winner = Object.assign({}, localEx);
+      } else if (rRank > lRank) {
+        winner = Object.assign({}, remoteEx);
+      } else if (lRank === 1 && rRank === 1) {
+        // 規則 2：兩部裝置（例如離線機與在線機）各自開始了同一病人的同一項運動
+        // 採用「較早實際開始時間（startedAt 較小者）」以保留真實訓練進度，絕不把計時重置回 15:00
+        const lStart = Number(localEx.startedAt) || Infinity;
+        const rStart = Number(remoteEx.startedAt) || Infinity;
+        if (lStart < rStart) {
+          winner = Object.assign({}, localEx);
+        } else if (rStart < lStart) {
+          winner = Object.assign({}, remoteEx);
+        } else {
+          winner = (lUpd >= rUpd) ? Object.assign({}, localEx) : Object.assign({}, remoteEx);
+        }
+        // 合併雙邊已累積的助理代號
+        winner.startStaffList = Array.from(new Set([...(remoteEx.startStaffList || []), ...(localEx.startStaffList || [])]));
+      } else {
+        winner = (lUpd >= rUpd) ? Object.assign({}, localEx) : Object.assign({}, remoteEx);
+      }
+
+      // 血壓紀錄採聯集合併，兩邊量度都不會遺失
+      winner.bpRecords = mergeLogsUnionById(remoteEx.bpRecords, localEx.bpRecords);
+      return winner;
+    }
+
+    function mergeExercisesArraySafely(localList, remoteList) {
+      const lMap = new Map((Array.isArray(localList) ? localList : []).map(e => [e.id, e]));
+      const rMap = new Map((Array.isArray(remoteList) ? remoteList : []).map(e => [e.id, e]));
+      const orderedIds = [];
+      const seen = new Set();
+      (Array.isArray(remoteList) ? remoteList : []).forEach(e => { if (e && e.id && !seen.has(e.id)) { seen.add(e.id); orderedIds.push(e.id); } });
+      (Array.isArray(localList) ? localList : []).forEach(e => { if (e && e.id && !seen.has(e.id)) { seen.add(e.id); orderedIds.push(e.id); } });
+      return orderedIds.map(id => mergeSingleExerciseSafely(lMap.get(id), rMap.get(id))).filter(Boolean);
+    }
+
+    window.addEventListener('offline', () => {
+      updateSyncPill('error', '⚠️ 離線中（暫存本機，重連後自動安全合併）');
+    });
+
+    window.addEventListener('online', async () => {
+      updateSyncPill('local', '⏳ 網絡恢復，正在安全合併雲端進度...');
+      if (!fbRef) {
+        initFirebaseSync();
+        return;
+      }
+      try {
+        const snap = await fbRef.once('value');
+        const remote = snap.val();
+        if (remote) {
+          isApplyingRemoteUpdate = true;
+          await mergeRemoteStateAsync(remote, true);
+          persistLocalOnly();
+          isApplyingRemoteUpdate = false;
+        }
+        if (hasPendingOfflineChanges) {
+          hasPendingOfflineChanges = false;
+          await pushStateToFirebase();
+        }
+        renderWorkspace();
+        showToast('☁️ 網絡已恢復，已完成離線與雲端運動進度安全合併');
+      } catch (e) {}
+    });
+
     let fbDb = null;
     let fbRef = null;
     let fbConnected = false;
@@ -2033,9 +2187,14 @@
     }
 
 
-    /** 上傳至 Firebase：除全名外其餘資料不加密；若已設密碼則僅用 AES-256 加密全名，未設密碼則完全不上傳全名（僅存「姓X名」） */
+    /** 上傳至 Firebase：分層合併＋保留加密全名密文（無密碼裝置操作時絕不會洗掉雲端加密全名） */
     async function pushStateToFirebase() {
       if (!fbRef || isApplyingRemoteUpdate || !hasInitialRemoteSync) return;
+      if (!navigator.onLine) {
+        hasPendingOfflineChanges = true;
+        updateSyncPill('error', '⚠️ 離線中（暫存本機，重連後自動合併）');
+        return;
+      }
       const now = Date.now();
       state._lastUpdatedAt = now;
 
@@ -2050,13 +2209,13 @@
         const sid = getPatientEffectiveSessionId(pt);
         const rawName = String(pt.name || '').trim();
         const isRealFullName = Boolean(rawName && !rawName.endsWith('號床') && !rawName.includes('X'));
-        let encFullName = null;
+        // 重要：若此裝置有密碼且有真實全名，則即時用 AES-256 加密；若此裝置沒密碼，仍完整保留原有的 pt.encFullName，絕不洗掉！
+        let encFullName = pt.encFullName || null;
         if (canEncryptName && isRealFullName) {
           try {
             encFullName = await encryptNameAes256(rawName, namePass);
-          } catch (e) {
-            encFullName = null;
-          }
+            pt.encFullName = encFullName;
+          } catch (e) {}
         }
         return {
           id: pt.id,
@@ -2103,13 +2262,16 @@
 
       try {
         await fbRef.set(payload);
+        hasPendingOfflineChanges = false;
         updateSyncPill('online', canEncryptName ? '🔐 已同步（全名已加密）' : '☁️ 已同步（全名不存雲端）');
-      } catch (e) {}
+      } catch (e) {
+        hasPendingOfflineChanges = true;
+      }
     }
 
-    async function mergeRemoteStateAsync(remote) {
+    async function mergeRemoteStateAsync(remote, isReconnectMerge = false) {
       if (remote && typeof remote === 'object') { migrateTouchFloorToStandingTraining(remote); normalizeExerciseCategoriesToZh(remote); }
-      state._lastUpdatedAt = remote.updatedAt || Date.now();
+      state._lastUpdatedAt = Math.max(Number(state._lastUpdatedAt) || 0, Number(remote.updatedAt) || Date.now());
       if (remote.tvPageSize !== undefined) state.tvPageSize = Number(remote.tvPageSize);
       if (remote.sessionTransportState && typeof remote.sessionTransportState === 'object') {
         state.sessionTransportState = Object.assign({}, state.sessionTransportState || {}, remote.sessionTransportState);
@@ -2134,10 +2296,11 @@
         state.patients = await Promise.all(remote.patients.map(async (rp) => {
           const lp = localMap.get(rp.id);
           const hasLocalFullName = lp && lp.name && !lp.name.endsWith('號床') && !lp.name.includes('X');
+          const encObj = rp.encFullName || (lp ? lp.encFullName : null);
           let decryptedName = '';
-          if (canDecryptName && rp.encFullName) {
+          if (canDecryptName && encObj) {
             try {
-              decryptedName = await decryptNameAes256(rp.encFullName, namePass);
+              decryptedName = await decryptNameAes256(encObj, namePass);
             } catch (e) {
               decryptedName = '';
             }
@@ -2147,9 +2310,24 @@
             : (hasLocalFullName
               ? lp.name
               : (rp.maskedName || (lp ? lp.name : `${rp.bed}號床`)));
+
+          const mergedExercises = (isReconnectMerge && lp)
+            ? mergeExercisesArraySafely(lp.exercises, rp.exercises)
+            : (rp.exercises || []);
+          const mergedWalkLogs = (isReconnectMerge && lp)
+            ? mergeLogsUnionById(rp.walkLogs, lp.walkLogs)
+            : (rp.walkLogs || []);
+          const mergedBpLogs = (isReconnectMerge && lp)
+            ? mergeLogsUnionById(rp.bpLogs, lp.bpLogs)
+            : (rp.bpLogs || []);
+
           return {
             ...rp,
+            ...(encObj ? { encFullName: encObj } : {}),
             name: resolvedName,
+            walkLogs: mergedWalkLogs,
+            bpLogs: mergedBpLogs,
+            exercises: mergedExercises,
             specialNote: rp.specialNote !== undefined ? rp.specialNote : (lp ? lp.specialNote : ''),
             showNoteOnTv: rp.showNoteOnTv !== undefined ? Boolean(rp.showNoteOnTv) : (lp ? lp.showNoteOnTv : false)
           };
@@ -3361,6 +3539,7 @@
         return;
       }
       ex.status = 'running';
+      ex._updatedAt = Date.now();
       ex.startStaffList = [...mobileStaffSelected];
       ex.startedAt = Date.now();
       ex.accumulatedSec = 0;
@@ -3812,6 +3991,7 @@
       if (!isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt))) {
         unlockAudio();
         ex.status = 'running';
+        ex._updatedAt = Date.now();
         ex.startStaffList = [];
         ex.startedAt = Date.now();
         ex.accumulatedSec = 0;
@@ -3896,6 +4076,7 @@
       }
 
       ex.status = 'running';
+      ex._updatedAt = Date.now();
       ex.startedAt = Date.now();
       ex.accumulatedSec = 0;
       ex.alertedDue = false;
@@ -3912,9 +4093,11 @@
         if (ex.startedAt) ex.accumulatedSec += Math.max(0, (Date.now() - ex.startedAt) / 1000);
         ex.startedAt = null;
         ex.status = 'paused';
+        ex._updatedAt = Date.now();
       } else {
         ex.startedAt = Date.now();
         ex.status = 'running';
+        ex._updatedAt = Date.now();
       }
       persistState(true);
       renderWorkspace();
@@ -4029,6 +4212,7 @@
       if (ex.status === 'running' && ex.startedAt) ex.accumulatedSec += Math.max(0, (Date.now() - ex.startedAt) / 1000);
       ex.startedAt = null;
       ex.status = isEarly ? 'early_stopped' : 'completed';
+      ex._updatedAt = Date.now();
       ex.endStaffList = uiCtx.selectedFinishStaff.length ? [...uiCtx.selectedFinishStaff] : [...(ex.startStaffList || [])];
       ex.finishedAt = Date.now();
       ex.earlyReason = isEarly ? uiCtx.earlyReason : '';
@@ -4057,6 +4241,8 @@
       const { pt, ex } = getPtEx(ptId, exId);
       if (!pt || !ex) return;
       ex.status = 'pending';
+      ex._resetAt = Date.now();
+      ex._updatedAt = Date.now();
       ex.startStaffList = [];
       ex.endStaffList = [];
       ex.startedAt = null;
@@ -4923,8 +5109,11 @@
 
       document.getElementById('qrModalBody').innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#f0f9ff; border:1.5px solid #38bdf8; border-radius:10px; padding:9px 12px;">
-          <span style="font-size:13.5px; font-weight:900; color:#0369a1;">目前場地與節數：${esc(curMeta.location)} — ${esc(curMeta.label)}（永久固定牌面，不含即時病人資料）</span>
-          ${!curMeta.isL2Fixed ? `<button type="button" class="btn-primary" style="background:#7c3aed;" onclick="downloadCurrentSession15SlotsWord()">📄 下載 ${esc(curMeta.location)} ${esc(curMeta.shortLabel)} 01–15 固定 QR 牌・單張 A4 (Word)</button>` : ''}
+          <span style="font-size:13.5px; font-weight:900; color:#0369a1;">目前場地與節數：${esc(curMeta.location)} — ${esc(curMeta.label)}（永久固定牌面，掃碼免輸入密碼）</span>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <button type="button" class="btn-primary" style="background:#7c3aed;" onclick="downloadCurrentSessionA4QrWord()">📄 一鍵下載本節 A4 完整 QR 牌 (Word)</button>
+            <button type="button" class="btn-primary" style="background:#0f4c81;" onclick="window.print()">🖨️ 一鍵 A4 列印本節 QR 牌</button>
+          </div>
         </div>
         ${isLocalFile ? `
           <div style="background:#fef3c7; border:1.5px solid #f59e0b; border-radius:10px; padding:10px 12px; font-size:13px; color:#92400e;">
@@ -4948,13 +5137,30 @@
       openModal('qrModal');
     }
 
-    async function downloadCurrentSession15SlotsWord() {
+    async function downloadCurrentSessionA4QrWord() {
       const baseUrl = window.location.href.split('#')[0];
       const curMeta = getCurrentSessionMeta();
-      showToast(`⏳ 正在產生 ${curMeta.location} ${curMeta.shortLabel} 01–15 一張 A4 固定 QR 牌 Word 檔...`);
+      showToast(`⏳ 正在產生「${curMeta.location} ${curMeta.shortLabel}」單張 A4 完整 QR 牌 Word 檔...`);
 
-      const fetchSlotBase64 = async (slotCode) => {
-        const targetUrl = `${baseUrl}#s=${encodeURIComponent(curMeta.id)}&slot=${slotCode}`;
+      let items = [];
+      if (curMeta.isL2Fixed) {
+        const startBed = curMeta.id === 'C3_S3' ? 16 : 1;
+        items = Array.from({ length: 15 }, (_, i) => ({
+          title: `${startBed + i} 號床`,
+          hash: `#bed=${encodeURIComponent(String(startBed + i))}`
+        }));
+      } else {
+        items = Array.from({ length: 15 }, (_, i) => {
+          const slot = String(i + 1).padStart(2, '0');
+          return {
+            title: `牌號 ${slot}`,
+            hash: `#s=${encodeURIComponent(curMeta.id)}&slot=${slot}`
+          };
+        });
+      }
+
+      const fetchBase64 = async (hashPart) => {
+        const targetUrl = `${baseUrl}${hashPart}`;
         const apiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(targetUrl)}`;
         try {
           const resp = await fetch(apiUrl);
@@ -4969,21 +5175,19 @@
         }
       };
 
-      const slots = Array.from({ length: 15 }, (_, i) => String(i + 1).padStart(2, '0'));
-      const imgDataList = await Promise.all(slots.map(s => fetchSlotBase64(s)));
+      const imgDataList = await Promise.all(items.map(it => fetchBase64(it.hash)));
 
-      // 3 columns x 5 rows = 15 cards on a single A4 portrait page
       let tableRowsHtml = '';
       for (let r = 0; r < 5; r++) {
         tableRowsHtml += '<tr>';
         for (let c = 0; c < 3; c++) {
           const idx = r * 3 + c;
-          const code = slots[idx];
+          const it = items[idx];
           const src = imgDataList[idx];
           tableRowsHtml += `
             <td style="width:33.33%; border:1.5px dashed #475569; padding:5px 4px; text-align:center; vertical-align:middle; height:3.65cm;">
               <div style="font-size:8.5pt; font-weight:bold; color:#0f4c81; line-height:1.15; font-family:'Microsoft JhengHei',sans-serif;">${esc(curMeta.location)} · ${esc(curMeta.label)}</div>
-              <div style="font-size:14pt; font-weight:bold; color:#0f172a; line-height:1.15; margin:2px 0 3px 0; font-family:'Microsoft JhengHei',sans-serif;">牌號 ${code}</div>
+              <div style="font-size:14pt; font-weight:bold; color:#0f172a; line-height:1.15; margin:2px 0 3px 0; font-family:'Microsoft JhengHei',sans-serif;">${esc(it.title)}</div>
               <img src="${src}" width="92" height="92" style="width:92px; height:92px; display:block; margin:0 auto;" />
             </td>
           `;
@@ -4995,7 +5199,7 @@
         <html xmlns:o="urn:schemas-microsoft-com:office:office"
               xmlns:w="urn:schemas-microsoft-com:office:word"
               xmlns="http://www.w3.org/TR/REC-html40">
-        <head><meta charset="utf-8" /><title>${esc(curMeta.location)}_${esc(curMeta.shortLabel)}_01至15固定QR牌_A4單頁</title>
+        <head><meta charset="utf-8" /><title>${esc(curMeta.location)}_${esc(curMeta.shortLabel)}_固定QR牌_A4單頁</title>
         <style>
           @page { size: A4 portrait; margin: 0.65cm 0.8cm; }
           body { margin: 0; padding: 0; font-family: "PingFang HK", "Microsoft JhengHei", sans-serif; }
@@ -5005,7 +5209,7 @@
         </style>
         </head>
         <body>
-          <div class="sheet-title">${esc(curMeta.location)} ${esc(curMeta.label)} — 01 至 15 號固定 QR 牌（單張 A4）</div>
+          <div class="sheet-title">${esc(curMeta.location)} ${esc(curMeta.label)} — 固定 QR 牌（單張 A4）</div>
           <table>${tableRowsHtml}</table>
         </body></html>
       `;
@@ -5013,7 +5217,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${curMeta.location}_${curMeta.shortLabel}_01至15固定QR牌_A4單頁.doc`;
+      a.download = `${curMeta.location}_${curMeta.shortLabel}_固定QR牌_A4單頁.doc`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -5249,11 +5453,17 @@
         lines.push(`- BP monitoring: ${extraBpText}`);
       }
 
+      const aidClean = String(pt.aid || '').trim();
+      const isUnaided = !aidClean || aidClean.toLowerCase() === 'unaided' || aidClean === '無';
+      const aidExtraStr = (pt.aidExtras || []).length ? ` + ${(pt.aidExtras || []).join(' + ')}` : '';
+      const walkPrefix = isUnaided
+        ? `Unaided walking exercise (${pt.assist})`
+        : `Walking exercise with ${aidClean}${aidExtraStr} (${pt.assist})`;
       if (pt.walkLogs && pt.walkLogs.length > 0) {
         const dists = pt.walkLogs.map(w => `${w.dist}m`).join(' + ');
-        lines.push(`- Walking exercise with ${pt.aid} (${pt.assist}) x ${dists}`);
+        lines.push(`- ${walkPrefix} x ${dists}`);
       } else {
-        lines.push(`- Walking exercise with ${pt.aid} (${pt.assist}) [Not performed]`);
+        lines.push(`- ${walkPrefix} [Not performed]`);
       }
 
       return lines.join('\n');
@@ -5410,34 +5620,124 @@
       showToast(`✉️ 已開啟本機郵件程式（收件人：${to}）`);
     }
 
+    function buildFullDailyReportPayload() {
+      const curMeta = getCurrentSessionMeta();
+      const allPresentPts = state.patients
+        .filter(p => p.attendance === 'present' && isPatientInSelectedSession(p))
+        .slice()
+        .sort((a, b) => bedNumeric(a.bed) - bedNumeric(b.bed));
+
+      const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csvRows = [[
+        '日期', '場地與節數', '病房', '床號', '牌號', '姓名', '主診治療師', '患側',
+        '助行器', '協助程度', '接送方式', '接送PCA', '安全暗號', '特別備註',
+        '運動項目', '狀態', '計劃分鐘', '實際分鐘', '負責/交接助理', '提早原因/備註',
+        '步行紀錄', '血壓量度順序', '完整英文Documentation'
+      ].map(csvEsc).join(',')];
+
+      const fullDocBlocks = [];
+
+      allPresentPts.forEach(pt => {
+        const r = getRiskInfo(pt);
+        const docLine = generateEnglishDocumentation(pt);
+        const bedLabel = (!curMeta.isL2Fixed && pt.ward) ? `${pt.ward}-${pt.bed}` : `${pt.bed}`;
+        fullDocBlocks.push(`[Bed ${bedLabel} ${pt.name}${pt.therapist ? ' - ' + pt.therapist : ''}]\n${docLine}`);
+
+        const aidFull = [pt.aid, ...(pt.aidExtras || [])].filter(Boolean).join(' + ');
+        const trFull = [pt.transportMode, ...(pt.transportExtras || [])].filter(Boolean).join(' + ');
+        const walkSummary = (pt.walkLogs || []).length
+          ? pt.walkLogs.map(w => `${w.time} ${w.assist} ${w.dist}m`).join(' ; ')
+          : '未做';
+        const bpSummary = getAllPatientBpsOrdered(pt)
+          .map(b => `${b.time ? '[' + b.time + '] ' : ''}${b.label}: ${b.sbp}/${b.dbp} HR${b.hr}`)
+          .join(' -> ');
+
+        const todayEx = pt.exercises.filter(ex => isScheduledToday(ex.schedule));
+        const stMap = { completed: '完成', early_stopped: '提早結束', running: '進行中', paused: '暫停', pending: '未做' };
+
+        if (!todayEx.length) {
+          csvRows.push([
+            todayISO(), `${curMeta.location} ${curMeta.label}`, pt.ward || '', pt.bed, padSlot2(pt.qrSlot || ''),
+            pt.name, pt.therapist || '', pt.side || '', aidFull, pt.assist || '', trFull, pt.transportStaff || '',
+            r.label, pt.specialNote || '', '（僅步行）', '-', '-', '-', '-', '-', walkSummary, bpSummary, docLine
+          ].map(csvEsc).join(','));
+        } else {
+          todayEx.forEach((ex, exIdx) => {
+            const m = computeExMetrics(ex, pt);
+            const staffStr = isTrackStaffEnabledForSession(curMeta.id)
+              ? `${formatStaffList(ex.startStaffList)}${ex.endStaffList && formatStaffList(ex.endStaffList) !== formatStaffList(ex.startStaffList) ? ' -> ' + formatStaffList(ex.endStaffList) : ''}`
+              : '-';
+            csvRows.push([
+              todayISO(), `${curMeta.location} ${curMeta.label}`, pt.ward || '', pt.bed, padSlot2(pt.qrSlot || ''),
+              pt.name, pt.therapist || '', pt.side || '', aidFull, pt.assist || '', trFull, pt.transportStaff || '',
+              r.label, pt.specialNote || '',
+              `${ex.name}${ex.note ? ' (' + ex.note + ')' : ''}`,
+              stMap[ex.status] || ex.status,
+              ex.countUp ? '正計時' : ex.plannedMin,
+              ex.status === 'pending' ? '-' : secToWholeMin(m.elapsedSec),
+              staffStr || '-',
+              [ex.earlyReason, ex.earlyNote].filter(Boolean).join(' / '),
+              exIdx === 0 ? walkSummary : '',
+              exIdx === 0 ? bpSummary : '',
+              exIdx === 0 ? docLine : ''
+            ].map(csvEsc).join(','));
+          });
+        }
+      });
+
+      return {
+        curMeta,
+        csvContent: '\uFEFF' + csvRows.join('\r\n'),
+        docText: '\uFEFF' + `日期：${todayISO()}（${weekdayZh()}）｜場地與節數：${curMeta.location} ${curMeta.label}\n========================================\n\n` + fullDocBlocks.join('\n\n')
+      };
+    }
+
     async function saveDailyReportToFolderOrDownload() {
-      const area = document.getElementById('allEnglishDocArea');
-      const docText = area ? area.value : '';
-      const fileName = `運動室每日紀錄_${todayISO()}.txt`;
+      const { curMeta, csvContent, docText } = buildFullDailyReportPayload();
+      const safeTag = `${curMeta.location}_${curMeta.shortLabel}_${todayISO()}`.replace(/[\s/\\:*?"<>|]+/g, '_');
+      const csvFileName = `運動室完整紀錄_${safeTag}.csv`;
+      const txtFileName = `運動室英文Documentation_${safeTag}.txt`;
+
+      // 1. 同步上傳一份完整備份至雲端 Firebase（reset_backups 節點，可在系統設定隨時查閱下載）
+      let cloudUploaded = false;
+      try {
+        if (fbDb && navigator.onLine) {
+          await backupDailyRecordBeforeReset();
+          cloudUploaded = true;
+        }
+      } catch (e) {}
+
+      // 2. 儲存完整 CSV + 完整英文紀錄至綁定資料夾或下載
+      const triggerDownload = (filename, content, mime) => {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1200);
+      };
 
       if (savedDirectoryHandle) {
         try {
-          const fh = await savedDirectoryHandle.getFileHandle(fileName, { create: true });
-          const writable = await fh.createWritable();
-          await writable.write(docText);
-          await writable.close();
+          for (const [fn, content] of [[csvFileName, csvContent], [txtFileName, docText]]) {
+            const fh = await savedDirectoryHandle.getFileHandle(fn, { create: true });
+            const writable = await fh.createWritable();
+            await writable.write(content);
+            await writable.close();
+          }
           hasUnsavedDailyWork = false;
-          showToast(`📂 已自動儲存至指定資料夾：${fileName}`);
+          showToast(`📂 已儲存完整 CSV + 英文紀錄至資料夾${cloudUploaded ? '，並已同步上傳雲端！' : ''}`);
           return;
         } catch (e) {}
       }
 
-      const blob = new Blob(['\uFEFF' + docText], { type: 'text/plain;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      triggerDownload(csvFileName, csvContent, 'text/csv;charset=utf-8;');
+      setTimeout(() => triggerDownload(txtFileName, docText, 'text/plain;charset=utf-8;'), 250);
       hasUnsavedDailyWork = false;
-      showToast(`📥 已下載 ${fileName}（可於系統設定綁定固定資料夾）`);
+      showToast(`📥 已下載完整版 CSV + 英文紀錄${cloudUploaded ? '，並已自動備份至雲端！' : '（離線暫未上傳雲端）'}`);
     }
 
     /* ========================================================================
@@ -5969,6 +6269,10 @@
     }
 
     async function saveAndApplyE2eePassword() {
+      if (!window.crypto || !window.crypto.subtle) {
+        showToast('⚠️ 瀏覽器安全限制：AES-256 加密需在 HTTPS 網址（如 GitHub Pages）下運作');
+        return;
+      }
       const inp = document.getElementById('inpE2eePass');
       const pw = (inp ? inp.value : '').trim();
       if (!pw) {
@@ -5982,7 +6286,7 @@
           const remote = snap.val();
           if (remote) {
             isApplyingRemoteUpdate = true;
-            await mergeRemoteStateAsync(remote);
+            await mergeRemoteStateAsync(remote, true);
             persistLocalOnly();
             isApplyingRemoteUpdate = false;
           }
@@ -5991,7 +6295,7 @@
       await pushStateToFirebase();
       renderWorkspace();
       renderSettingsTabContent();
-      showToast('🔐 已更新全名 AES-256 加密設定並同步雲端！');
+      showToast('🔐 已更新全名 AES-256 加密密碼並完成雙向解密／同步！');
     }
 
     async function clearE2eePassword() {
@@ -6545,9 +6849,18 @@
       return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
     }
 
+    function isQrMobileRoute() {
+      const h = window.location.hash || '';
+      return h.startsWith('#bed=') || h.startsWith('#s=');
+    }
+
     function syncSimpleLockOverlay() {
       const overlay = document.getElementById("page-lock-overlay");
       if (!overlay) return;
+      if (isQrMobileRoute()) {
+        overlay.style.display = "none";
+        return;
+      }
       const unlocked = sessionStorage.getItem(SIMPLE_LOCK_SESSION_KEY) === "1";
       overlay.style.display = unlocked ? "none" : "flex";
     }
@@ -6574,7 +6887,7 @@
       setInterval(onTick, 250);
     }
 
-    window.addEventListener('hashchange', () => { parseHashRoute(); renderWorkspace(); });
+    window.addEventListener('hashchange', () => { parseHashRoute(); syncSimpleLockOverlay(); renderWorkspace(); });
     window.addEventListener('resize', () => { if (!mobileBedNum && !(mobileSessionId && mobileSlotCode)) renderWorkspace(); });
     init();
   </script>
