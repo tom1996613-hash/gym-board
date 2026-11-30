@@ -1633,8 +1633,7 @@
       if (ex.targetSide && sideMap[ex.targetSide]) parts.push(sideMap[ex.targetSide]);
       let regStr = ex.targetRegion ? (regionMap[ex.targetRegion] || ex.targetRegion) : '';
       if (ex.targetRegion === '手指' && ex.targetFinger) {
-        const fEn = fingerMap[ex.targetFinger] || ex.targetFinger;
-        regStr = regStr ? `${regStr} (${fEn})` : fEn;
+        regStr = fingerMap[ex.targetFinger] || ex.targetFinger;
       }
       if (regStr) parts.push(regStr);
       if (ex.targetAspect && aspectMap[ex.targetAspect]) {
@@ -2852,11 +2851,32 @@
       }
     }
 
+    function migrateDocGrammarDefaultsV2(s) {
+      if (!s || !s.settings || !s.settings.sessionExerciseConfigs) return;
+      const upgradeMap = {
+        'level ground walking with hoist for protection': 'Level ground walking with hoist for safety',
+        'static bike exercise': 'Static bike exercise',
+        'vibration therapy to affected limb': 'Vibration therapy',
+        'Passive standing exercise in standing w/c': 'Passive standing exercise in standing W/C',
+        'standing training in theratrainer': 'Standing training in THERA-Trainer',
+        'ULs elevation exercise with therabar': 'ULs elevation exercise with TheraBar'
+      };
+      Object.keys(s.settings.sessionExerciseConfigs).forEach(k => {
+        const cfg = s.settings.sessionExerciseConfigs[k];
+        if (!cfg || !cfg.docMap || typeof cfg.docMap !== 'object') return;
+        Object.keys(cfg.docMap).forEach(exName => {
+          const cur = cfg.docMap[exName];
+          if (upgradeMap[cur]) cfg.docMap[exName] = upgradeMap[cur];
+        });
+      });
+    }
+
     function ensureStateIntegrity(raw) {
       const def = createDefaultSettings();
       const s = raw || createInitialState();
       migrateTouchFloorToStandingTraining(s);
       normalizeExerciseCategoriesToZh(s);
+      migrateDocGrammarDefaultsV2(s);
       s.settings = Object.assign({}, def, s.settings || {});
       if (!s.settings.firebaseConfigText) s.settings.firebaseConfigText = BUILTIN_FIREBASE_CONFIG;
       if (!Array.isArray(s.settings.therapists) || !s.settings.therapists.length) s.settings.therapists = [...def.therapists];
@@ -4174,7 +4194,7 @@
 
     function renderFinishBpRows() {
       const timings = [
-        'Pre standing BP', 'Post standing BP', 'initial BP',
+        'Pre standing BP', 'Post standing BP', 'Initial BP',
         'Post standing 1min', 'Post standing 2min', 'Post standing 3min',
         'Post standing 5min', 'Post standing 8min', 'Post standing 10min', 'Post standing 12min',
         'Post standing 15min', 'Post standing 20min', 'Post standing 25min', 'Post standing 30min',
@@ -4336,7 +4356,7 @@
     function defaultMidBpLabel(pt, ex) {
       const m = computeExMetrics(ex, pt);
       const mins = Math.max(0, Math.round((Number(m.elapsedSec) || 0) / 60));
-      return `standing (${mins}min)`;
+      return `Standing (${mins} min)`;
     }
 
     function openMidBpModal(ptId, exId) {
@@ -4356,7 +4376,7 @@
 
     function addMidBpRow() {
       const { pt, ex } = getPtEx(midBpCtx.ptId, midBpCtx.exId);
-      const lbl = (pt && ex) ? defaultMidBpLabel(pt, ex) : 'standing (0min)';
+      const lbl = (pt && ex) ? defaultMidBpLabel(pt, ex) : 'Standing (0 min)';
       midBpCtx.rows.push({ id: uid('mbp'), label: lbl, time: nowHHMM(), sbp: '', dbp: '', hr: '', ticked: false });
       renderMidBpRows();
     }
@@ -5312,10 +5332,10 @@
       '藍平衡': 'Balance training on blue rocker board',
       'NuStep': 'NuStep',
       '手單車': 'Upper limb ergometer training',
-      '腳單車': 'static bike exercise',
-      '震震機': 'vibration therapy to affected limb',
-      '企車': 'Passive standing exercise in standing w/c',
-      '企枱': 'standing training in theratrainer',
+      '腳單車': 'Static bike exercise',
+      '震震機': 'Vibration therapy',
+      '企車': 'Passive standing exercise in standing W/C',
+      '企枱': 'Standing training in THERA-Trainer',
       '跑步機': 'Treadmill gait training',
       '電療': 'Electrical stimulation (ES)',
       '冰敷': 'Ice therapy',
@@ -5323,14 +5343,14 @@
       '側抬腿(站)': 'Standing hip abduction exercise',
       '練企': 'Standing training',
       '沙包': 'Lower limb strengthening exercise with sandbag',
-      '吊住行': 'level ground walking with hoist for protection',
+      '吊住行': 'Level ground walking with hoist for safety',
       'OB手': 'Upper limb strengthening exercise with OB pulley',
       'OB腳': 'Lower limb strengthening exercise with OB pulley',
       '對鏡練(企)': 'Standing balance training with mirror feedback',
       '對鏡練(坐)': 'Sitting balance training with mirror feedback',
       'Sling手': 'Upper limb sling suspension exercise',
       'Sling腳': 'Lower limb sling suspension exercise',
-      '舉棍': 'ULs elevation exercise with therabar',
+      '舉棍': 'ULs elevation exercise with TheraBar',
       '踏級(高)': 'Step-up exercise (high step)',
       '踏級(低)': 'Step-up exercise (low step)',
       '治療師拉筋': 'Passive stretching exercise by PT',
@@ -5344,13 +5364,61 @@
       '站立訓練': 'Standing training'
     };
 
-    function formatDocNote(rawNote) {
+    function formatDocNote(rawNote, enName = '') {
       if (!rawNote || !rawNote.trim()) return '';
       const cleaned = rawNote.trim()
         .replace(/雙側|兩側/g, 'Bi')
         .replace(/左側|左/g, 'L')
-        .replace(/右側|右/g, 'R');
+        .replace(/右側|右/g, 'R')
+        .replace(/(\d+)\s*下/g, '$1 reps')
+        .replace(/(\d+)\s*組/g, '$1 sets')
+        .replace(/(\d+(?:\.\d+)?)\s*磅/g, '$1 lb')
+        .replace(/(\d+(?:\.\d+)?)\s*公斤/g, '$1 kg')
+        .replace(/\s*x\s*/gi, ' x ');
+      if (enName && enName.toLowerCase().includes(cleaned.toLowerCase())) {
+        return '';
+      }
       return ` (${cleaned})`;
+    }
+
+    function formatBpLabelForDoc(rawLabel) {
+      let s = String(rawLabel || '').trim();
+      if (!s) return '';
+      s = s.replace(/^initial\s+BP$/i, 'Initial BP')
+           .replace(/^post\s+exercise\s+BP$/i, 'post BP')
+           .replace(/^standing\s*\(/i, 'Standing (')
+           .replace(/(\d+)min\b/gi, '$1 min');
+      return s;
+    }
+
+    function formatBpEntryForDoc(b, includeTime = true) {
+      const lbl = formatBpLabelForDoc(b.label);
+      const tPrefix = (includeTime && b.time) ? `(${b.time}) ` : '';
+      if (/^post\s+bp$/i.test(lbl)) {
+        return `${tPrefix}post BP: ${b.sbp}/${b.dbp}, HR: ${b.hr}`;
+      }
+      if (/\bBP$/i.test(lbl)) {
+        return `${tPrefix}${lbl}: ${b.sbp}/${b.dbp}, HR: ${b.hr}`;
+      }
+      return `${tPrefix}${lbl}, BP: ${b.sbp}/${b.dbp}, HR: ${b.hr}`;
+    }
+
+    function formatWalkAssistPrefix(rawAssist, fallbackPt) {
+      const s = String(rawAssist || '').trim();
+      if (!s) {
+        const aidClean = String(fallbackPt.aid || '').trim();
+        const isUnaided = !aidClean || aidClean.toLowerCase() === 'unaided' || aidClean === '無';
+        const aidExtraStr = (fallbackPt.aidExtras || []).length ? ` + ${(fallbackPt.aidExtras || []).join(' + ')}` : '';
+        return isUnaided
+          ? `Unaided walking exercise (${fallbackPt.assist})`
+          : `Walking exercise with ${aidClean}${aidExtraStr} (${fallbackPt.assist})`;
+      }
+      const mUnaided = s.match(/^(?:unaided|無)\s*(.*)$/i);
+      if (mUnaided) {
+        const rest = (mUnaided[1] || '').trim();
+        return rest ? `Unaided walking exercise ${rest}` : `Unaided walking exercise (${fallbackPt.assist})`;
+      }
+      return `Walking exercise with ${s}`;
     }
 
     function sortBpChronologically(list) {
@@ -5390,23 +5458,34 @@
 
       doneEx.forEach((ex, idx) => {
         const m = computeExMetrics(ex, pt);
-        const mins = secToWholeMin(m.elapsedSec);
+        const actualMins = secToWholeMin(m.elapsedSec);
+        const docMins = ex.status === 'completed' ? 15 : actualMins;
         const ptSid = getPatientEffectiveSessionId(pt);
-        const enName = (ex.customDoc && ex.customDoc.trim()) ? ex.customDoc.trim() : getSessionDocTextForExercise(ptSid, ex.name);
+        let enName = (ex.customDoc && ex.customDoc.trim()) ? ex.customDoc.trim() : getSessionDocTextForExercise(ptSid, ex.name);
         const peSuffix = formatPainEptDocSuffix(ex);
+
+        // 震震機避免「to affected limb to L shoulder」重複，未選部位時才補 to affected limb
+        if (ex.name === '震震機') {
+          if (peSuffix) {
+            enName = enName.replace(/\s+to\s+affected\s+limb$/i, '');
+          } else if (/^vibration\s+therapy$/i.test(enName.trim())) {
+            enName = 'Vibration therapy to affected limb';
+          }
+        }
+
         const autoZh = formatPainEptChineseNote(ex);
         let cleanManualNote = String(ex.note || '').trim();
         if (autoZh && cleanManualNote.startsWith(autoZh)) {
           cleanManualNote = cleanManualNote.slice(autoZh.length).replace(/^[\s,，、/｜-]+/, '').trim();
         }
-        const noteStr = formatDocNote(cleanManualNote);
-        let line = `- ${enName}${peSuffix}${noteStr} x ${mins} min`;
+        const noteStr = formatDocNote(cleanManualNote, enName);
+        let line = `- ${enName}${peSuffix}${noteStr} x ${docMins} min`;
 
         const bpParts = [];
         if (idx === 0 && pt.bpLogs) {
           sortBpChronologically(pt.bpLogs.filter(b => b.label && b.label.toLowerCase().includes('initial'))).forEach(b => {
             if (b.id) usedBpIds.add(b.id);
-            bpParts.push(`${b.label} ${b.sbp}/${b.dbp}, HR ${b.hr}`);
+            bpParts.push(formatBpEntryForDoc(b, false));
           });
         }
 
@@ -5414,8 +5493,7 @@
         if (exOrderedBps.length) {
           exOrderedBps.forEach(b => {
             if (b.id) usedBpIds.add(b.id);
-            const tPrefix = b.time ? `(${b.time}) ` : '';
-            bpParts.push(`${tPrefix}${b.label}, BP ${b.sbp}/${b.dbp}, HR ${b.hr}`);
+            bpParts.push(formatBpEntryForDoc(b, true));
           });
         }
 
@@ -5433,9 +5511,9 @@
           if (hasEarlyLabel) {
             if (co) bpParts.push(`c/o: ${co}`);
           } else if (co) {
-            bpParts.push(`Early terminated at ${mins} min, c/o: ${co}`);
+            bpParts.push(`Early terminated at ${actualMins} min, c/o: ${co}`);
           } else {
-            bpParts.push(`Early terminated at ${mins} min`);
+            bpParts.push(`Early terminated at ${actualMins} min`);
           }
         }
         if (bpParts.length) {
@@ -5448,22 +5526,35 @@
       const remainingBps = getAllPatientBpsOrdered(pt).filter(b => !(b.id && usedBpIds.has(b.id)));
       if (remainingBps.length) {
         const extraBpText = remainingBps
-          .map(b => `${b.time ? `(${b.time}) ` : ''}${b.label}: BP ${b.sbp}/${b.dbp}, HR ${b.hr}`)
-          .join('； ');
+          .map(b => formatBpEntryForDoc(b, true))
+          .join('; ');
         lines.push(`- BP monitoring: ${extraBpText}`);
       }
 
-      const aidClean = String(pt.aid || '').trim();
-      const isUnaided = !aidClean || aidClean.toLowerCase() === 'unaided' || aidClean === '無';
-      const aidExtraStr = (pt.aidExtras || []).length ? ` + ${(pt.aidExtras || []).join(' + ')}` : '';
-      const walkPrefix = isUnaided
-        ? `Unaided walking exercise (${pt.assist})`
-        : `Walking exercise with ${aidClean}${aidExtraStr} (${pt.assist})`;
       if (pt.walkLogs && pt.walkLogs.length > 0) {
-        const dists = pt.walkLogs.map(w => `${w.dist}m`).join(' + ');
-        lines.push(`- ${walkPrefix} x ${dists}`);
+        const walkGroups = [];
+        const walkGroupMap = new Map();
+        pt.walkLogs.forEach(w => {
+          const prefix = formatWalkAssistPrefix(w.assist, pt);
+          if (!walkGroupMap.has(prefix)) {
+            const grp = { prefix, dists: [] };
+            walkGroupMap.set(prefix, grp);
+            walkGroups.push(grp);
+          }
+          walkGroupMap.get(prefix).dists.push(`${w.dist}m`);
+        });
+        walkGroups.forEach(g => {
+          lines.push(`- ${g.prefix} x ${g.dists.join(' + ')}`);
+        });
       } else {
-        lines.push(`- ${walkPrefix} [Not performed]`);
+        const aidClean = String(pt.aid || '').trim();
+        const assistClean = String(pt.assist || '').trim();
+        const isNonAmbulatory = assistClean === '不宜行' || aidClean.toUpperCase() === 'W/C';
+        if (isNonAmbulatory) {
+          lines.push('- Walking exercise: Not indicated (non-ambulatory / W/C bound)');
+        } else {
+          lines.push(`- ${formatWalkAssistPrefix('', pt)} [Not performed]`);
+        }
       }
 
       return lines.join('\n');
@@ -5631,7 +5722,7 @@
       const csvRows = [[
         '日期', '場地與節數', '病房', '床號', '牌號', '姓名', '主診治療師', '患側',
         '助行器', '協助程度', '接送方式', '接送PCA', '安全暗號', '特別備註',
-        '運動項目', '狀態', '計劃分鐘', '實際分鐘', '負責/交接助理', '提早原因/備註',
+        '運動項目', '狀態', '計劃分鐘', '實際分鐘', '實際時間(MM:SS)', '負責/交接助理', '提早原因/備註',
         '步行紀錄', '血壓量度順序', '完整英文Documentation'
       ].map(csvEsc).join(',')];
 
@@ -5659,7 +5750,7 @@
           csvRows.push([
             todayISO(), `${curMeta.location} ${curMeta.label}`, pt.ward || '', pt.bed, padSlot2(pt.qrSlot || ''),
             pt.name, pt.therapist || '', pt.side || '', aidFull, pt.assist || '', trFull, pt.transportStaff || '',
-            r.label, pt.specialNote || '', '（僅步行）', '-', '-', '-', '-', '-', walkSummary, bpSummary, docLine
+            r.label, pt.specialNote || '', '（僅步行）', '-', '-', '-', '-', '-', '-', walkSummary, bpSummary, docLine
           ].map(csvEsc).join(','));
         } else {
           todayEx.forEach((ex, exIdx) => {
@@ -5675,6 +5766,7 @@
               stMap[ex.status] || ex.status,
               ex.countUp ? '正計時' : ex.plannedMin,
               ex.status === 'pending' ? '-' : secToWholeMin(m.elapsedSec),
+              ex.status === 'pending' ? '-' : formatMMSS(m.elapsedSec),
               staffStr || '-',
               [ex.earlyReason, ex.earlyNote].filter(Boolean).join(' / '),
               exIdx === 0 ? walkSummary : '',
