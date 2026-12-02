@@ -211,14 +211,62 @@
     .tr-stat-pill.next-turn .tr-stat-num { background: #059669; }
 
     .duty-drawer {
-      background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 8px;
-      padding: 6px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+      background: #f0f9ff; border: 2px solid #38bdf8; border-radius: 12px;
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 13px;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.12);
+    }
+    .duty-section {
+      background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 10px;
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .duty-section-head {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+      font-size: 13.5px; font-weight: 900; color: #0f4c81;
+    }
+    .duty-chip-grid {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
     }
     .duty-chip {
-      padding: 4px 10px; border-radius: 7px; font-size: 12px; font-weight: 900;
-      border: 1.5px solid #cbd5e1; background: #fff; color: #94a3b8;
+      min-width: 62px; min-height: 46px; padding: 8px 14px; border-radius: 10px;
+      font-size: 16.5px; font-weight: 900; border: 2px solid #cbd5e1;
+      background: #f8fafc; color: #64748b;
+      display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      line-height: 1.1;
     }
-    .duty-chip.on { background: #0f766e; border-color: #0f766e; color: #fff; }
+    .duty-chip:hover { border-color: #0f766e; color: #0f172a; background: #fff; }
+    .duty-chip.on { background: #0f766e; border-color: #0f766e; color: #fff; box-shadow: 0 2px 6px rgba(15, 118, 110, 0.28); }
+    .duty-chip-sub { font-size: 10px; font-weight: 800; opacity: 0.9; }
+    .obs-chip {
+      min-width: 58px; min-height: 44px; padding: 7px 14px; border-radius: 10px;
+      font-size: 16px; font-weight: 900; border: 2px solid #cbd5e1;
+      background: #f8fafc; color: #334155;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .obs-chip:hover { border-color: #d97706; background: #fffbeb; }
+    .obs-chip.on { background: #d97706; border-color: #b45309; color: #fff; box-shadow: 0 2px 6px rgba(217, 119, 6, 0.32); }
+    .sub-row-controls {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    }
+    .sub-select {
+      padding: 8px 10px; font-size: 14.5px; font-weight: 800; border-radius: 9px;
+      border: 2px solid #cbd5e1; background: #fff; color: #0f172a; min-width: 120px;
+    }
+    .sub-pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px;
+      border-radius: 999px; font-size: 13.5px; font-weight: 900;
+      background: #ede9fe; border: 1.5px solid #a78bfa; color: #5b21b6;
+    }
+    .duty-preview-box {
+      background: #ecfdf5; border: 1.5px solid #6ee7b7; border-radius: 9px;
+      padding: 9px 12px; font-size: 13px; font-weight: 800; color: #065f46; line-height: 1.65;
+    }
+    .role-mini-tag {
+      display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 900; margin-left: 3px;
+    }
+    .role-mini-tag.obs { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+    .role-mini-tag.loko { background: #dbeafe; color: #1d4ed8; border: 1px solid #60a5fa; }
+    .role-mini-tag.bull { background: #fce7f3; color: #9d174d; border: 1px solid #f472b6; }
+    .role-mini-tag.sub { background: #ede9fe; color: #5b21b6; border: 1px solid #a78bfa; }
 
     .seg-btn {
       padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;
@@ -325,8 +373,8 @@
     .tr-mode-btn.is-extra { background: #7c3aed; border-color: #6d28d9; color: #fff; }
 
     .tr-pick-btn {
-      min-width: 36px; height: 34px; padding: 0 9px; border-radius: 7px;
-      font-size: 14px; font-weight: 900; background: #fff; border: 2px solid #93c5fd; color: #0f172a;
+      min-width: 48px; height: 42px; padding: 0 12px; border-radius: 9px;
+      font-size: 16px; font-weight: 900; background: #fff; border: 2px solid #93c5fd; color: #0f172a;
     }
     .tr-pick-btn.is-current { background: #0f766e; border-color: #0f766e; color: #fff; }
 
@@ -871,7 +919,11 @@
     .bp-tick-btn:hover { background: #15803d; }
     .bp-tick-btn.ticked { background: #047857; border-color: #064e3b; box-shadow: inset 0 0 0 2px #a7f3d0; }
 
-    .bp-input { width: 100%; padding: 6px; font-size: 16px; font-weight: 900; text-align: center; border: 1.5px solid #7dd3fc; border-radius: 7px; }
+    .bp-input {
+      width: 100%; min-height: 38px; padding: 6px 4px; font-size: 15px; font-weight: 900;
+      text-align: center; text-align-last: center; border: 1.5px solid #7dd3fc; border-radius: 7px;
+      background: #ffffff; color: #0f172a; cursor: pointer;
+    }
 
     .matrix-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
     .preset-btn { padding: 5px 9px; border-radius: 7px; font-size: 12px; font-weight: 700; background: #fff; border: 1px solid var(--border-strong); }
@@ -1341,9 +1393,9 @@
             <div class="field-group">
               <label class="field-label">SBP / DBP / HR</label>
               <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px;">
-                <input id="aSbp" type="number" class="bp-input tabular" placeholder="122" />
-                <input id="aDbp" type="number" class="bp-input tabular" placeholder="55" />
-                <input id="aHr" type="number" class="bp-input tabular" placeholder="60" />
+                <select id="aSbp" class="bp-input tabular"></select>
+                <select id="aDbp" class="bp-input tabular"></select>
+                <select id="aHr" class="bp-input tabular"></select>
               </div>
             </div>
           </div>
@@ -1824,12 +1876,13 @@
       }
       GYM_SESSION_CATALOG.forEach(m => {
         if (!state.sessionTransportState[m.id] || typeof state.sessionTransportState[m.id] !== 'object') {
-          state.sessionTransportState[m.id] = { onDutyTransport: [], transportCounter: 0 };
+          state.sessionTransportState[m.id] = { onDutyTransport: [], transportCounter: 0, observatoryStaff: '', transportSubs: [] };
         }
-        if (!Array.isArray(state.sessionTransportState[m.id].onDutyTransport)) {
-          state.sessionTransportState[m.id].onDutyTransport = [];
-        }
-        state.sessionTransportState[m.id].transportCounter = Number(state.sessionTransportState[m.id].transportCounter) || 0;
+        const b = state.sessionTransportState[m.id];
+        b.onDutyTransport = normalizeFirebaseList(b.onDutyTransport);
+        b.transportCounter = Number(b.transportCounter) || 0;
+        b.observatoryStaff = typeof b.observatoryStaff === 'string' ? b.observatoryStaff : '';
+        b.transportSubs = normalizeFirebaseList(b.transportSubs).filter(x => x && x.sub && x.replaced && x.sub !== x.replaced);
       });
     }
 
@@ -1838,7 +1891,9 @@
       const sid = getCurrentSessionId();
       state.sessionTransportState[sid] = {
         onDutyTransport: Array.isArray(state.onDutyTransport) ? [...state.onDutyTransport] : [],
-        transportCounter: Number(state.transportCounter) || 0
+        transportCounter: Number(state.transportCounter) || 0,
+        observatoryStaff: typeof state.observatoryStaff === 'string' ? state.observatoryStaff : '',
+        transportSubs: Array.isArray(state.transportSubs) ? state.transportSubs.map(x => ({ sub: x.sub, replaced: x.replaced })) : []
       };
     }
 
@@ -1846,8 +1901,10 @@
       ensureSessionTransportMap();
       const sid = getCurrentSessionId();
       const curBucket = state.sessionTransportState[sid];
-      state.onDutyTransport = Array.isArray(curBucket.onDutyTransport) ? [...curBucket.onDutyTransport] : [];
+      state.onDutyTransport = normalizeFirebaseList(curBucket.onDutyTransport);
       state.transportCounter = Number(curBucket.transportCounter) || 0;
+      state.observatoryStaff = typeof curBucket.observatoryStaff === 'string' ? curBucket.observatoryStaff : '';
+      state.transportSubs = normalizeFirebaseList(curBucket.transportSubs).map(x => ({ sub: x.sub, replaced: x.replaced }));
     }
 
     function setCurrentLocation(loc) {
@@ -1898,6 +1955,8 @@
         },
         therapists: ['江', '馬', '陳', '李'],
         assistants: ['A', 'B', 'C', 'G', 'H', 'J', 'K', 'R', 'Y'],
+        lokomatStaff: '',
+        tuoNiuStaff: '',
         aids: ['W/C', 'Frame', 'Rollator', 'Quad', 'Stick', 'Unaided'],
         aidExtras: ['Gaiter', '綁腳', 'AFO'],
         assists: ['Indep', 'SBA', '1A', '2A', '不宜行'],
@@ -2312,6 +2371,8 @@
         date: state.date || todayISO(),
         tvPageSize: Number(state.tvPageSize) || 0,
         onDutyTransport: Array.isArray(state.onDutyTransport) ? state.onDutyTransport : [],
+        observatoryStaff: typeof state.observatoryStaff === 'string' ? state.observatoryStaff : '',
+        transportSubs: Array.isArray(state.transportSubs) ? state.transportSubs : [],
         transportCounter: Number(state.transportCounter) || 0,
         sessionTransportState: state.sessionTransportState || {}
       });
@@ -2597,6 +2658,8 @@
           patch.date = transportBundle.date;
           patch.tvPageSize = transportBundle.tvPageSize;
           patch.onDutyTransport = transportBundle.onDutyTransport;
+          patch.observatoryStaff = transportBundle.observatoryStaff;
+          patch.transportSubs = transportBundle.transportSubs;
           patch.transportCounter = transportBundle.transportCounter;
           patch.sessionTransportState = transportBundle.sessionTransportState;
         }
@@ -2666,6 +2729,8 @@
         syncActiveSessionTransportPointers();
       } else {
         state.onDutyTransport = normalizeFirebaseList(remote.onDutyTransport);
+        state.observatoryStaff = typeof remote.observatoryStaff === 'string' ? remote.observatoryStaff : '';
+        state.transportSubs = normalizeFirebaseList(remote.transportSubs).filter(x => x && x.sub && x.replaced);
         if (remote.transportCounter !== undefined) state.transportCounter = Number(remote.transportCounter) || 0;
         commitActiveSessionTransportToMap();
       }
@@ -3169,6 +3234,8 @@
         audioOn: true,
         tvPageSize: 0,
         onDutyTransport: [],
+        observatoryStaff: '',
+        transportSubs: [],
         transportCounter: IS_TRIAL_SANDBOX ? 2 : 0,
         _lastUpdatedAt: 0,
         _isFreshDefault: !IS_TRIAL_SANDBOX,
@@ -3300,8 +3367,17 @@
       });
       if (typeof s.settings.showTrialKeyButton !== 'boolean') s.settings.showTrialKeyButton = true;
       if (typeof s.settings.exerciseEditSyncAll !== 'boolean') s.settings.exerciseEditSyncAll = false;
+      if (typeof s.settings.lokomatStaff !== 'string' || !s.settings.assistants.includes(s.settings.lokomatStaff)) s.settings.lokomatStaff = '';
+      if (typeof s.settings.tuoNiuStaff !== 'string' || !s.settings.assistants.includes(s.settings.tuoNiuStaff)) s.settings.tuoNiuStaff = '';
+      if (s.settings.lokomatStaff && s.settings.lokomatStaff === s.settings.tuoNiuStaff) s.settings.tuoNiuStaff = '';
       if (!Array.isArray(s.onDutyTransport)) s.onDutyTransport = [];
       s.onDutyTransport = s.onDutyTransport.filter(x => s.settings.assistants.includes(x));
+      if (typeof s.observatoryStaff !== 'string' || !s.settings.assistants.includes(s.observatoryStaff)) s.observatoryStaff = '';
+      if (!Array.isArray(s.transportSubs)) s.transportSubs = [];
+      s.transportSubs = s.transportSubs.filter(item =>
+        item && item.sub && item.replaced && item.sub !== item.replaced &&
+        s.settings.assistants.includes(item.sub) && s.settings.assistants.includes(item.replaced)
+      );
       if (!Array.isArray(s.patients)) s.patients = [];
       if (!Array.isArray(s.settings.activeSessions) || !s.settings.activeSessions.length) {
         s.settings.activeSessions = ['C3_S2', 'C3_S3'];
@@ -4302,17 +4378,100 @@
     /* ========================================================================
        電腦操作台渲染 (PC Console)
        ======================================================================== */
+    function computeEffectiveTransportOrder() {
+      const baseList = Array.isArray(state.settings.assistants) ? state.settings.assistants : [];
+      const onDutySet = new Set(Array.isArray(state.onDutyTransport) ? state.onDutyTransport : []);
+      const subs = Array.isArray(state.transportSubs) ? state.transportSubs : [];
+      const obs = (state.observatoryStaff || '').trim();
+      const lokomat = (state.settings.lokomatStaff || '').trim();
+      const tuoNiu = (state.settings.tuoNiuStaff || '').trim();
+
+      const replacedToSub = new Map();
+      const subToReplaced = new Map();
+      subs.forEach(item => {
+        if (!item || !item.sub || !item.replaced || item.sub === item.replaced) return;
+        if (!baseList.includes(item.replaced)) return;
+        replacedToSub.set(item.replaced, item.sub);
+        subToReplaced.set(item.sub, item.replaced);
+      });
+
+      let entries = [];
+      const seen = new Set();
+
+      baseList.forEach((person, idx) => {
+        if (replacedToSub.has(person)) {
+          const subPerson = replacedToSub.get(person);
+          if (onDutySet.has(subPerson) && !seen.has(subPerson)) {
+            seen.add(subPerson);
+            entries.push({ staff: subPerson, replaced: person, origSlot: idx + 1 });
+          }
+        } else {
+          if (onDutySet.has(person) && !subToReplaced.has(person) && !seen.has(person)) {
+            seen.add(person);
+            entries.push({ staff: person, replaced: '', origSlot: idx + 1 });
+          }
+        }
+      });
+
+      // 保底：若有已勾選當值但因替假設定未被排入者，補放尾段
+      onDutySet.forEach(person => {
+        if (!seen.has(person)) {
+          seen.add(person);
+          entries.push({ staff: person, replaced: subToReplaced.get(person) || '', origSlot: baseList.indexOf(person) + 1 });
+        }
+      });
+
+      // 以「天文台」為當日排序起點（排首位）
+      if (obs) {
+        const obsIdx = entries.findIndex(e => e.staff === obs);
+        if (obsIdx > 0) {
+          entries = [...entries.slice(obsIdx), ...entries.slice(0, obsIdx)];
+        }
+      }
+
+      return entries.map(e => {
+        const roles = [];
+        if (obs && e.staff === obs) roles.push('天文台');
+        if (lokomat && e.staff === lokomat) roles.push('Lokomat');
+        if (tuoNiu && e.staff === tuoNiu) roles.push('拖牛');
+        const maxCount = roles.length > 0 ? 1 : Infinity;
+        return {
+          staff: e.staff,
+          replaced: e.replaced,
+          origSlot: e.origSlot,
+          roles,
+          maxCount
+        };
+      });
+    }
+
+    function renderRoleMiniTagsHtml(entry) {
+      let html = '';
+      if (entry.roles.includes('天文台')) html += '<span class="role-mini-tag obs">🔭天文台·限1</span>';
+      if (entry.roles.includes('Lokomat')) html += '<span class="role-mini-tag loko">🤖Lokomat·限1</span>';
+      if (entry.roles.includes('拖牛')) html += '<span class="role-mini-tag bull">🐂拖牛·限1</span>';
+      if (entry.replaced) html += `<span class="role-mini-tag sub">🔄替${esc(entry.replaced)}</span>`;
+      return html;
+    }
+
     function renderPCConsole() {
       const therapists = Array.from(new Set([...state.settings.therapists, ...state.patients.map(p => p.therapist).filter(Boolean)]));
       const groups = categorizePatients(therapistFilter);
-      const sf = state.settings.sessionFilter || 'ALL';
       const sessionPts = state.patients.filter(p => isPatientInSelectedSession(p));
-      // 嚴格依照「系統設定 → 人員名單」排好的先後次序排列當值助理
-      const dutyList = state.settings.assistants.filter(s => state.onDutyTransport.includes(s));
+      const orderedEntries = computeEffectiveTransportOrder();
+      const dutyList = orderedEntries.map(e => e.staff);
       const trCounts = {};
       dutyList.forEach(s => { trCounts[s] = 0; });
       sessionPts.forEach(p => { if (p.attendance === 'present' && p.transportStaff) trCounts[p.transportStaff] = (trCounts[p.transportStaff] || 0) + 1; });
-      const minTr = dutyList.length ? Math.min(...dutyList.map(s => trCounts[s] || 0)) : 0;
+
+      const eligibleForMin = orderedEntries.filter(e => (trCounts[e.staff] || 0) < e.maxCount);
+      const minTr = eligibleForMin.length ? Math.min(...eligibleForMin.map(e => trCounts[e.staff] || 0)) : 0;
+
+      const allAssistants = state.settings.assistants || [];
+      const lokomat = state.settings.lokomatStaff || '';
+      const tuoNiu = state.settings.tuoNiuStaff || '';
+      const obs = state.observatoryStaff || '';
+      const activeSubs = Array.isArray(state.transportSubs) ? state.transportSubs : [];
 
       const renderGroup = (title, badgeCls, list, isDone = false, isInactive = false) => {
         if (!list.length) return '';
@@ -4322,29 +4481,109 @@
         `;
       };
 
+      const dutyDrawerHtml = showDutyDrawer ? `
+        <div class="duty-drawer">
+          <div class="duty-section">
+            <div class="duty-section-head">
+              <span>① 先點選今日當值助理（已選 ${state.onDutyTransport.length}/${allAssistants.length} 位）</span>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="mini-action-btn" style="padding:5px 10px; font-size:12.5px;" onclick="selectAllAssistantsOnDuty()">全選</button>
+                <button type="button" class="mini-action-btn" style="padding:5px 10px; font-size:12.5px; color:var(--red);" onclick="clearAllAssistantsOnDuty()">全清</button>
+              </div>
+            </div>
+            <div class="duty-chip-grid">
+              ${allAssistants.map((ch, idx) => {
+                const isOn = state.onDutyTransport.includes(ch);
+                const roleSub = ch === lokomat ? 'Lokomat' : (ch === tuoNiu ? '拖牛' : `#${idx + 1}`);
+                return `
+                  <button type="button" class="duty-chip ${isOn ? 'on' : ''}" onclick="toggleAssistantOnDuty('${esc(ch)}')">
+                    <span>${isOn ? '✓ ' : ''}${esc(ch)}</span>
+                    <span class="duty-chip-sub">${esc(roleSub)}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="duty-section">
+            <div class="duty-section-head">
+              <span>② 再選今日「🔭 天文台」（排首位・只帶 1 位病人・自動排位起點）</span>
+              ${obs ? `<button type="button" class="mini-action-btn" style="color:var(--red);" onclick="setObservatoryStaff('')">清除天文台</button>` : ''}
+            </div>
+            <div class="duty-chip-grid">
+              ${dutyList.length
+                ? dutyList.map(ch => `
+                    <button type="button" class="obs-chip ${obs === ch ? 'on' : ''}" onclick="setObservatoryStaff('${esc(ch)}')">
+                      ${obs === ch ? '🔭 ' : ''}${esc(ch)}
+                    </button>
+                  `).join('')
+                : '<span style="font-size:13px; color:#64748b; font-weight:700;">請先在上方勾選當值助理</span>'}
+            </div>
+          </div>
+
+          <div class="duty-section">
+            <div class="duty-section-head">
+              <span>③ 替假設定（選填：點選誰替代誰，替假人會繼承被替代者的排位順序）</span>
+            </div>
+            <div class="sub-row-controls">
+              <select id="selSubPerson" class="sub-select">
+                <option value="">選擇替假人...</option>
+                ${allAssistants.map(ch => `<option value="${esc(ch)}">${esc(ch)}</option>`).join('')}
+              </select>
+              <span style="font-size:14px; font-weight:900; color:#5b21b6;">替代 →</span>
+              <select id="selReplacedPerson" class="sub-select">
+                <option value="">選擇被替代者...</option>
+                ${allAssistants.map((ch, idx) => `<option value="${esc(ch)}">${esc(ch)} (原排位 #${idx + 1})</option>`).join('')}
+              </select>
+              <button type="button" class="btn-primary" style="padding:8px 14px; font-size:13.5px; background:#7c3aed;" onclick="addTransportSub()">＋ 確認替假</button>
+            </div>
+            ${activeSubs.length ? `
+              <div style="display:flex; flex-wrap:wrap; gap:7px; margin-top:2px;">
+                ${activeSubs.map((item, idx) => {
+                  const slotNum = allAssistants.indexOf(item.replaced) + 1;
+                  return `
+                    <span class="sub-pill">
+                      <span>🔄 <strong>${esc(item.sub)}</strong> 替代 <strong>${esc(item.replaced)}</strong>（佔 #${slotNum} 排位）</span>
+                      <button type="button" class="chip-x" style="background:#ddd6fe; color:#5b21b6;" onclick="removeTransportSub(${idx})">×</button>
+                    </span>
+                  `;
+                }).join('')}
+              </div>
+            ` : '<span style="font-size:12px; color:#64748b;">目前沒有替假設定</span>'}
+          </div>
+
+          <div class="duty-preview-box">
+            <div style="margin-bottom:3px;">📋 <strong>今日自動排位順序預覽</strong>${obs ? `（由天文台「${esc(obs)}」開始）` : '（⚠️ 尚未選定天文台）'}：</div>
+            ${orderedEntries.length
+              ? orderedEntries.map((e, i) => `<span><strong>${i + 1}. ${esc(e.staff)}</strong>${renderRoleMiniTagsHtml(e)}</span>`).join(' → ')
+              : '<span style="color:#64748b;">尚未勾選當值助理</span>'}
+          </div>
+        </div>
+      ` : '';
+
       return `
         <div class="transport-bar">
           <div class="transport-bar-top">
-            <span class="transport-title">🚐 今日接送計數</span>
+            <span class="transport-title">🚐 今日接送計數${obs ? ` · 🔭天文台:${esc(obs)}` : ''}</span>
             <div style="display:flex; flex-wrap:wrap; gap:5px;">
-              <button class="btn-primary" style="padding:4px 9px; font-size:11.5px; background:#0284c7;" onclick="autoAssignTransport()" title="按當值助理排位次序，由細床號到大床號自動順排給出席病人">⚡ 自動分配接送</button>
-              <button class="btn-primary" style="padding:4px 9px; font-size:11.5px; background:#0f766e;" onclick="openTransportSummaryModal()">📋 接送總表</button>
-              <button class="mini-action-btn" onclick="showDutyDrawer=!showDutyDrawer; renderWorkspace();">${showDutyDrawer ? '▲ 收合' : '👤 當值助理'}</button>
+              <button class="btn-primary" style="padding:5px 10px; font-size:12px; background:#0284c7;" onclick="autoAssignTransport()" title="由天文台起按設定排位順序自動分配（天文台／Lokomat／拖牛限帶1位）">⚡ 自動分配接送</button>
+              <button class="btn-primary" style="padding:5px 10px; font-size:12px; background:#0f766e;" onclick="openTransportSummaryModal()">📋 接送總表</button>
+              <button class="mini-action-btn" style="padding:5px 10px; font-size:12px; ${showDutyDrawer ? 'background:#0284c7; color:#fff; border-color:#0284c7;' : ''}" onclick="showDutyDrawer=!showDutyDrawer; renderWorkspace();">${showDutyDrawer ? '▲ 收合助理名單' : '👤 當值助理 / 天文台 / 替假'}</button>
               <button class="seg-btn ${pcSortMode === 'clinical' ? 'active' : ''}" onclick="pcSortMode='clinical'; renderWorkspace();">排程順序</button>
               <button class="seg-btn ${pcSortMode === 'transport' ? 'active' : ''}" onclick="pcSortMode='transport'; renderWorkspace();">接送次序</button>
             </div>
           </div>
           <div class="transport-pills">
-            ${dutyList.length
-              ? dutyList.map(ch => `<span class="tr-stat-pill ${(trCounts[ch] || 0) === minTr ? 'next-turn' : ''}">${esc(ch)} <span class="tr-stat-num tabular">${trCounts[ch] || 0}</span></span>`).join('')
-              : '<span style="font-size:12px; color:#64748b; font-weight:700;">尚未勾選當值助理，請點右上角「👤 當值助理」設定</span>'}
+            ${orderedEntries.length
+              ? orderedEntries.map(e => {
+                  const cnt = trCounts[e.staff] || 0;
+                  const capped = cnt >= e.maxCount;
+                  const isNext = !capped && cnt === minTr;
+                  return `<span class="tr-stat-pill ${isNext ? 'next-turn' : ''}" style="${capped ? 'opacity:0.62; background:#e2e8f0;' : ''}">${esc(e.staff)}${renderRoleMiniTagsHtml(e)} <span class="tr-stat-num tabular">${cnt}${e.maxCount === 1 ? '/1' : ''}</span></span>`;
+                }).join('')
+              : '<span style="font-size:12px; color:#64748b; font-weight:700;">尚未勾選當值助理，請點右上角「👤 當值助理 / 天文台 / 替假」設定</span>'}
           </div>
-          ${showDutyDrawer ? `
-            <div class="duty-drawer">
-              <span style="font-size:11.5px; font-weight:800;">勾選今日當值接送：</span>
-              ${state.settings.assistants.map(ch => `<button class="duty-chip ${state.onDutyTransport.includes(ch) ? 'on' : ''}" onclick="toggleAssistantOnDuty('${esc(ch)}')">${state.onDutyTransport.includes(ch) ? '✓ ' : ''}${esc(ch)}</button>`).join('')}
-            </div>
-          ` : ''}
+          ${dutyDrawerHtml}
         </div>
 
         <div class="pc-toolbar">
@@ -4404,7 +4643,7 @@
           </div>
           <div class="tr-picker-row">
             <span style="font-size:11.5px; font-weight:800;">指派接送助理：</span>
-            ${state.onDutyTransport.filter(ch => state.settings.assistants.includes(ch)).map(ch => `<button class="tr-pick-btn ${pt.transportStaff === ch ? 'is-current' : ''}" onclick="assignTransport('${pt.id}','${esc(ch)}')">${esc(ch)}</button>`).join('')}
+            ${computeEffectiveTransportOrder().map(e => `<button class="tr-pick-btn ${pt.transportStaff === e.staff ? 'is-current' : ''}" onclick="assignTransport('${pt.id}','${esc(e.staff)}')">${esc(e.staff)}</button>`).join('')}
             ${pt.transportStaff ? `<button class="mini-action-btn" style="color:var(--red);" onclick="clearTransport('${pt.id}')">清除</button>` : ''}
             <button class="mini-action-btn" style="margin-left:auto;" onclick="openTransportPickerPtId=null; renderWorkspace();">收合</button>
           </div>
@@ -4677,7 +4916,7 @@
       if (isStand) {
         uiCtx.finishBpRows = [
           { timing: 'Pre standing BP', clockTime: defTime, sbp: '', dbp: '', hr: '' },
-          { timing: 'Post standing BP', clockTime: defTime, sbp: '', dbp: '', hr: '' }
+          { timing: 'Standing BP', clockTime: defTime, sbp: '', dbp: '', hr: '' }
         ];
       } else {
         uiCtx.finishBpRows = [
@@ -4711,12 +4950,26 @@
       renderFinishStaffGrid();
     }
 
+    function buildBpSelectOptionsHtml(placeholder, minVal, maxVal, curVal) {
+      const cleanCur = (curVal !== undefined && curVal !== null) ? String(curVal).trim() : '';
+      let opts = `<option value="">${esc(placeholder)}</option>`;
+      const curNum = parseInt(cleanCur, 10);
+      if (cleanCur && (isNaN(curNum) || curNum < minVal || curNum > maxVal)) {
+        opts += `<option value="${esc(cleanCur)}" selected>${esc(cleanCur)}</option>`;
+      }
+      for (let v = minVal; v <= maxVal; v++) {
+        const s = String(v);
+        opts += `<option value="${s}" ${cleanCur === s ? 'selected' : ''}>${s}</option>`;
+      }
+      return opts;
+    }
+
     function renderFinishBpRows() {
       const timings = [
-        'Pre standing BP', 'Post standing BP', 'Initial BP',
-        'Post standing 1min', 'Post standing 2min', 'Post standing 3min',
-        'Post standing 5min', 'Post standing 8min', 'Post standing 10min', 'Post standing 12min',
-        'Post standing 15min', 'Post standing 20min', 'Post standing 25min', 'Post standing 30min',
+        'Pre standing BP', 'Standing BP', 'Initial BP',
+        'Standing 1min', 'Standing 2min', 'Standing 3min',
+        'Standing 5min', 'Standing 8min', 'Standing 10min', 'Standing 12min',
+        'Standing 15min', 'Standing 20min', 'Standing 25min', 'Standing 30min',
         'Post exercise BP', 'R/C BP in sitting position'
       ];
       document.getElementById('finishBpRowsContainer').innerHTML = uiCtx.finishBpRows.map((row, idx) => `
@@ -4725,16 +4978,16 @@
             ${Array.from(new Set([row.timing, ...timings])).map(t => `<option value="${esc(t)}" ${row.timing === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
           </select>
           <input type="text" class="text-input tabular" style="padding:5px; font-size:12.5px; text-align:center;" placeholder="時間 HH:MM" value="${esc(row.clockTime || '')}" oninput="uiCtx.finishBpRows[${idx}].clockTime=this.value" />
-          <input type="number" class="bp-input tabular" placeholder="SBP" value="${esc(row.sbp)}" oninput="uiCtx.finishBpRows[${idx}].sbp=this.value" />
-          <input type="number" class="bp-input tabular" placeholder="DBP" value="${esc(row.dbp)}" oninput="uiCtx.finishBpRows[${idx}].dbp=this.value" />
-          <input type="number" class="bp-input tabular" placeholder="HR" value="${esc(row.hr)}" oninput="uiCtx.finishBpRows[${idx}].hr=this.value" />
+          <select class="bp-input tabular" onchange="uiCtx.finishBpRows[${idx}].sbp=this.value">${buildBpSelectOptionsHtml('SBP', 50, 250, row.sbp)}</select>
+          <select class="bp-input tabular" onchange="uiCtx.finishBpRows[${idx}].dbp=this.value">${buildBpSelectOptionsHtml('DBP', 20, 120, row.dbp)}</select>
+          <select class="bp-input tabular" onchange="uiCtx.finishBpRows[${idx}].hr=this.value">${buildBpSelectOptionsHtml('HR', 30, 200, row.hr)}</select>
           <button class="step-btn" style="color:var(--red);" onclick="uiCtx.finishBpRows.splice(${idx},1); renderFinishBpRows();">✕</button>
         </div>
       `).join('');
     }
 
     function addFinishBpRow() {
-      uiCtx.finishBpRows.push({ timing: 'Post standing BP', clockTime: nowHHMM(), sbp: '', dbp: '', hr: '' });
+      uiCtx.finishBpRows.push({ timing: 'Standing BP', clockTime: nowHHMM(), sbp: '', dbp: '', hr: '' });
       renderFinishBpRows();
     }
 
@@ -4911,9 +5164,9 @@
         <div class="bp-multi-row ${row.ticked ? 'is-ticked' : ''}" style="grid-template-columns: 150px 78px 1fr 1fr 1fr auto auto;">
           <input type="text" class="text-input" style="padding:5px 7px; font-size:12px; font-weight:800;" value="${esc(row.label)}" oninput="midBpCtx.rows[${idx}].label=this.value" />
           <input type="text" class="text-input tabular" style="padding:5px; font-size:12.5px; text-align:center;" placeholder="HH:MM" value="${esc(row.time)}" oninput="midBpCtx.rows[${idx}].time=this.value" />
-          <input type="number" class="bp-input tabular" placeholder="SBP" value="${esc(row.sbp)}" oninput="midBpCtx.rows[${idx}].sbp=this.value; midBpCtx.rows[${idx}].ticked=false;" />
-          <input type="number" class="bp-input tabular" placeholder="DBP" value="${esc(row.dbp)}" oninput="midBpCtx.rows[${idx}].dbp=this.value; midBpCtx.rows[${idx}].ticked=false;" />
-          <input type="number" class="bp-input tabular" placeholder="HR" value="${esc(row.hr)}" oninput="midBpCtx.rows[${idx}].hr=this.value; midBpCtx.rows[${idx}].ticked=false;" />
+          <select class="bp-input tabular" onchange="midBpCtx.rows[${idx}].sbp=this.value; midBpCtx.rows[${idx}].ticked=false;">${buildBpSelectOptionsHtml('SBP', 50, 250, row.sbp)}</select>
+          <select class="bp-input tabular" onchange="midBpCtx.rows[${idx}].dbp=this.value; midBpCtx.rows[${idx}].ticked=false;">${buildBpSelectOptionsHtml('DBP', 20, 120, row.dbp)}</select>
+          <select class="bp-input tabular" onchange="midBpCtx.rows[${idx}].hr=this.value; midBpCtx.rows[${idx}].ticked=false;">${buildBpSelectOptionsHtml('HR', 30, 200, row.hr)}</select>
           <button type="button" class="bp-tick-btn ${row.ticked ? 'ticked' : ''}" title="即時儲存此組 BP" onclick="tickMidBpRow(${idx})">✓</button>
           <button type="button" class="step-btn" style="color:var(--red);" onclick="midBpCtx.rows.splice(${idx},1); renderMidBpRows();">✕</button>
         </div>
@@ -4986,11 +5239,21 @@
       renderWorkspace();
     }
 
+    function populateAdhocBpSelects() {
+      const sbpEl = document.getElementById('aSbp');
+      const dbpEl = document.getElementById('aDbp');
+      const hrEl = document.getElementById('aHr');
+      if (sbpEl) sbpEl.innerHTML = buildBpSelectOptionsHtml('SBP', 50, 250, '');
+      if (dbpEl) dbpEl.innerHTML = buildBpSelectOptionsHtml('DBP', 20, 120, '');
+      if (hrEl) hrEl.innerHTML = buildBpSelectOptionsHtml('HR', 30, 200, '');
+    }
+
     function openBpModal(ptId) {
       const pt = state.patients.find(p => p.id === ptId);
       if (!pt) return;
       uiCtx.bpPatientId = ptId;
       document.getElementById('bpModalTitle').textContent = `💓 ${pt.bed}號床 ${pt.name} — 血壓紀錄`;
+      populateAdhocBpSelects();
       renderBpModalTable(pt);
       openModal('bpModal');
     }
@@ -5044,11 +5307,80 @@
        ======================================================================== */
     function toggleAssistantOnDuty(ch) {
       if (state.onDutyTransport.includes(ch)) {
-        if (state.onDutyTransport.length <= 1) return;
         state.onDutyTransport = state.onDutyTransport.filter(s => s !== ch);
-      } else state.onDutyTransport.push(ch);
+        if (state.observatoryStaff === ch) state.observatoryStaff = '';
+        state.transportSubs = (state.transportSubs || []).filter(item => item.sub !== ch);
+      } else {
+        state.onDutyTransport.push(ch);
+      }
       commitActiveSessionTransportToMap();
-      persistState(true);
+      persistState(true, { skipSettings: true });
+      renderWorkspace();
+    }
+
+    function selectAllAssistantsOnDuty() {
+      state.onDutyTransport = [...(state.settings.assistants || [])];
+      commitActiveSessionTransportToMap();
+      persistState(true, { skipSettings: true });
+      renderWorkspace();
+    }
+
+    function clearAllAssistantsOnDuty() {
+      state.onDutyTransport = [];
+      state.observatoryStaff = '';
+      state.transportSubs = [];
+      commitActiveSessionTransportToMap();
+      persistState(true, { skipSettings: true });
+      renderWorkspace();
+    }
+
+    function setObservatoryStaff(ch) {
+      state.observatoryStaff = state.observatoryStaff === ch ? '' : ch;
+      if (state.observatoryStaff && !state.onDutyTransport.includes(state.observatoryStaff)) {
+        state.onDutyTransport.push(state.observatoryStaff);
+      }
+      commitActiveSessionTransportToMap();
+      persistState(true, { skipSettings: true });
+      renderWorkspace();
+      if (state.observatoryStaff) {
+        showToast(`🔭 已設定今日天文台為「${state.observatoryStaff}」（排首位，上限帶 1 位病人）`);
+      }
+    }
+
+    function addTransportSub() {
+      const subEl = document.getElementById('selSubPerson');
+      const repEl = document.getElementById('selReplacedPerson');
+      const sub = (subEl ? subEl.value : '').trim();
+      const replaced = (repEl ? repEl.value : '').trim();
+      if (!sub || !replaced) {
+        showToast('請同時選擇「替假人」與「被替代者」');
+        return;
+      }
+      if (sub === replaced) {
+        showToast('替假人與被替代者不可為同一人');
+        return;
+      }
+      if (!Array.isArray(state.transportSubs)) state.transportSubs = [];
+      // 同一位替假人或同一位被替代者只保留最新一筆
+      state.transportSubs = state.transportSubs.filter(x => x.sub !== sub && x.replaced !== replaced);
+      state.transportSubs.push({ sub, replaced });
+
+      // 自動確保替假人在當值名單，並將休假的被替代者移出當值名單
+      if (!state.onDutyTransport.includes(sub)) state.onDutyTransport.push(sub);
+      state.onDutyTransport = state.onDutyTransport.filter(x => x !== replaced);
+      if (state.observatoryStaff === replaced) state.observatoryStaff = sub;
+
+      commitActiveSessionTransportToMap();
+      persistState(true, { skipSettings: true });
+      renderWorkspace();
+      showToast(`🔄 已設定「${sub}」替代「${replaced}」，並繼承其排位順序`);
+    }
+
+    function removeTransportSub(idx) {
+      if (!Array.isArray(state.transportSubs)) return;
+      state.transportSubs.splice(idx, 1);
+      commitActiveSessionTransportToMap();
+      persistState(true, { skipSettings: true });
       renderWorkspace();
     }
 
@@ -6423,13 +6755,9 @@
           </div>
           <div class="settings-section">
             <div class="settings-section-title">
-              <span>🪪 PCA 助理名單與輪值排位次序（自動同步雲端）</span>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button class="btn-secondary" style="padding:4px 9px; font-size:12px;" onclick="rotateAssistantOrder(-1)" title="第一位調到最後，其餘前移一位">🔼 輪轉前移</button>
-                <button class="btn-primary" style="padding:4px 10px; font-size:12px; background:#0f766e;" onclick="rotateAssistantOrder(1)" title="順住名單每日後移一位（最後一位調到第一位）">🔽 每日順延後移一位</button>
-              </div>
+              <span>🪪 PCA 助理名單與固定排位順序（自動同步雲端）</span>
             </div>
-            <div class="field-hint">可按 ◀ / ▶ 或直接拖拉調整先後次序；按「⚡ 自動分配接送」時會按此排位由細床號到大床號順派。</div>
+            <div class="field-hint">可按 ◀ / ▶ 或直接拖拉調整基礎排位次序；每日自動分配接送將由主畫面所選的「🔭 天文台」為排序開始者順排。</div>
             <div class="tag-chip-list">
               ${s.assistants.map((a, idx) => `
                 <span class="removable-chip" draggable="true"
@@ -6440,6 +6768,8 @@
                   <span style="display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:999px; background:#0f4c81; color:#fff; font-size:11px; font-weight:900;">${idx + 1}</span>
                   <button type="button" class="chip-x" style="background:#e2e8f0;" onclick="moveAssistantOrder(${idx}, -1)" title="往前移">◀</button>
                   <strong>${esc(a)}</strong>
+                  ${s.lokomatStaff === a ? '<span class="role-mini-tag loko">Lokomat</span>' : ''}
+                  ${s.tuoNiuStaff === a ? '<span class="role-mini-tag bull">拖牛</span>' : ''}
                   <button type="button" class="chip-x" style="background:#e2e8f0;" onclick="moveAssistantOrder(${idx}, 1)" title="往後移">▶</button>
                   <button type="button" class="chip-x" onclick="removeList('assistants','${esc(a)}')" title="刪除">×</button>
                 </span>
@@ -6448,6 +6778,27 @@
             <div class="add-inline-row">
               <input id="inpAs" type="text" class="text-input" style="max-width:200px;" placeholder="新增 PCA 助理..." onkeydown="if(event.key==='Enter') addList('assistants','inpAs')" />
               <button class="btn-primary" onclick="addList('assistants','inpAs')">＋新增</button>
+            </div>
+          </div>
+
+          <div class="settings-section" style="border-color:#93c5fd; background:#eff6ff;">
+            <div class="settings-section-title">🤖 Lokomat 與 🐂 拖牛專責崗位設定（兩位同樣只需接送 1 位病人）</div>
+            <div class="field-hint">可各選定一位助理分別擔任 <strong>Lokomat</strong> 與 <strong>拖牛</strong>，自動分配接送時兩位各最多只派 1 位病人（重置今日運動不會清除此設定）。</div>
+            <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+              <div class="field-group">
+                <label class="field-label" style="color:#1d4ed8;">🤖 Lokomat 負責助理（限帶 1 人）</label>
+                <select class="text-input" onchange="setSpecialTransportRole('lokomatStaff', this.value)">
+                  <option value="" ${!s.lokomatStaff ? 'selected' : ''}>未指定</option>
+                  ${s.assistants.map(a => `<option value="${esc(a)}" ${s.lokomatStaff === a ? 'selected' : ''}>${esc(a)}${s.tuoNiuStaff === a ? ' (現為拖牛)' : ''}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" style="color:#9d174d;">🐂 拖牛負責助理（限帶 1 人）</label>
+                <select class="text-input" onchange="setSpecialTransportRole('tuoNiuStaff', this.value)">
+                  <option value="" ${!s.tuoNiuStaff ? 'selected' : ''}>未指定</option>
+                  ${s.assistants.map(a => `<option value="${esc(a)}" ${s.tuoNiuStaff === a ? 'selected' : ''}>${esc(a)}${s.lokomatStaff === a ? ' (現為Lokomat)' : ''}</option>`).join('')}
+                </select>
+              </div>
             </div>
           </div>
         `;
@@ -7069,71 +7420,108 @@
       showToast('☁️ 已更新 PCA 排位次序並同步雲端');
     }
 
-    function rotateAssistantOrder(step = 1) {
-      const arr = state.settings.assistants;
-      if (!Array.isArray(arr) || arr.length <= 1) return;
-      if (step > 0) {
-        // 順住名單每日後移一位（最後一位移去第一位，所有人順位後移一格）
-        const last = arr.pop();
-        arr.unshift(last);
-      } else {
-        const first = arr.shift();
-        arr.push(first);
+    function setSpecialTransportRole(roleKey, staffName) {
+      const clean = (staffName || '').trim();
+      const otherKey = roleKey === 'lokomatStaff' ? 'tuoNiuStaff' : 'lokomatStaff';
+      state.settings[roleKey] = clean;
+      if (clean && state.settings[otherKey] === clean) {
+        state.settings[otherKey] = '';
       }
       persistState(true);
       renderWorkspace();
       renderSettingsTabContent();
-      showToast('☁️ 已順延輪轉 PCA 排位並同步雲端');
+      const label = roleKey === 'lokomatStaff' ? 'Lokomat' : '拖牛';
+      showToast(clean ? `☁️ 已指定「${clean}」為 ${label}（自動接送上限 1 人）` : `☁️ 已清除 ${label} 指定人員`);
+    }
+
+    function computeAutoTransportPlan(targetPts, orderedEntries) {
+      const counts = {};
+      orderedEntries.forEach(e => { counts[e.staff] = 0; });
+      const plan = [];
+      let cursor = 0;
+      let hitAllCappedFallback = false;
+
+      targetPts.forEach(pt => {
+        let chosen = null;
+        for (let tries = 0; tries < orderedEntries.length; tries++) {
+          const idx = (cursor + tries) % orderedEntries.length;
+          const cand = orderedEntries[idx];
+          if ((counts[cand.staff] || 0) < cand.maxCount) {
+            chosen = cand;
+            cursor = (idx + 1) % orderedEntries.length;
+            break;
+          }
+        }
+        if (!chosen) {
+          hitAllCappedFallback = true;
+          chosen = orderedEntries[cursor % orderedEntries.length];
+          cursor = (cursor + 1) % orderedEntries.length;
+        }
+        counts[chosen.staff] = (counts[chosen.staff] || 0) + 1;
+        plan.push({ pt, staff: chosen.staff });
+      });
+
+      return { plan, counts, hitAllCappedFallback };
     }
 
     function autoAssignTransport() {
-      // 依照設定頁排好的先後次序，篩選出今日有當值的 PCA
-      const orderedDuty = state.settings.assistants.filter(ch => state.onDutyTransport.includes(ch));
-      if (!orderedDuty.length) {
+      const orderedEntries = computeEffectiveTransportOrder();
+      if (!orderedEntries.length) {
         showDutyDrawer = true;
         renderWorkspace();
-        showToast('⚠️ 請先在「👤 當值助理」勾選今日當值的 PCA');
+        showToast('⚠️ 請先展開「👤 當值助理」勾選今日當值的 PCA');
         return;
       }
 
-      // 取得目前顯示時段（全部 / AM 1-15 / PM 16-30）內「今日出席」的病人，由細床號到大床號排列
+      const obs = (state.observatoryStaff || '').trim();
+      if (!obs || !orderedEntries.some(e => e.staff === obs)) {
+        showDutyDrawer = true;
+        renderWorkspace();
+        showToast('⚠️ 請先在「👤 當值助理」選定今日「🔭 天文台」作為排位起點');
+        return;
+      }
+
       const targetPts = state.patients
         .filter(p => p.attendance === 'present' && isPatientInSelectedSession(p))
         .slice()
         .sort((a, b) => bedNumeric(a.bed) - bedNumeric(b.bed));
 
       if (!targetPts.length) {
-        showToast('目前篩選時段內沒有今日出席的病人');
+        showToast('目前篩選節數內沒有今日出席的病人');
         return;
       }
 
-      const sf = state.settings.sessionFilter || 'ALL';
-      const sfLabel = sf === 'AM' ? 'AM (女 1-15號床)' : (sf === 'PM' ? 'PM (男 16-30號床)' : '全部出席病人');
+      const curMeta = getCurrentSessionMeta();
+      const { plan, counts, hitAllCappedFallback } = computeAutoTransportPlan(targetPts, orderedEntries);
 
       openConfirm(
         '⚡ 確認自動分配接送',
-        `<div style="line-height:1.6;">
-          將為 <strong>${sfLabel}</strong>（共 <strong>${targetPts.length}</strong> 位出席病人，由細床號到大床號）按以下當值 PCA 排位次序輪流分配：<br/>
-          <div style="margin-top:6px; padding:6px 10px; background:#f0f9ff; border:1px solid #7dd3fc; border-radius:7px; font-weight:900; color:#0369a1;">
-            ${orderedDuty.map((n, i) => `${i + 1}. ${esc(n)}`).join(' → ')}
+        `<div style="line-height:1.65; display:flex; flex-direction:column; gap:8px;">
+          <div>將為 <strong>${esc(curMeta.location)} ${esc(curMeta.shortLabel)}</strong>（共 <strong>${targetPts.length}</strong> 位出席病人，由細床號到大床號）按以下順序自動分配：</div>
+          <div style="padding:8px 10px; background:#f0f9ff; border:1.5px solid #7dd3fc; border-radius:8px; font-weight:800; color:#0369a1; font-size:13px;">
+            ${orderedEntries.map((e, i) => `<span><strong>${i + 1}. ${esc(e.staff)}</strong>${renderRoleMiniTagsHtml(e)} <span style="color:#0f172a;">(${counts[e.staff] || 0}人)</span></span>`).join(' → ')}
           </div>
+          <div style="font-size:12px; color:#475569;">
+            ※ 🔭 天文台、🤖 Lokomat、🐂 拖牛每位最多只分配 <strong>1</strong> 位病人；替假人已依被替代者原排位順排。
+          </div>
+          ${hitAllCappedFallback ? '<div style="font-size:12px; color:#b45309; font-weight:800;">⚠️ 提示：所有當值人員皆達上限 1 人，超出人數已自動依序循環補足。</div>' : ''}
         </div>`,
         '確認自動分配',
         '#0284c7',
         () => {
           let counter = 0;
           const timeNow = nowHHMM();
-          targetPts.forEach((pt, idx) => {
+          plan.forEach(({ pt, staff }) => {
             counter += 1;
             pt.transportOrder = counter;
-            pt.transportStaff = orderedDuty[idx % orderedDuty.length];
+            pt.transportStaff = staff;
             pt.transportTime = timeNow;
           });
           state.transportCounter = counter;
           commitActiveSessionTransportToMap();
-          persistState(true);
+          persistState(true, { skipSettings: true });
           renderWorkspace();
-          showToast(`⚡ 已按排位次序自動分配 ${targetPts.length} 位病人接送！`);
+          showToast(`⚡ 已由天文台「${obs}」起完成 ${targetPts.length} 位病人自動分配接送！`);
         }
       );
     }
@@ -7157,6 +7545,10 @@
       state.settings[key] = state.settings[key].filter(x => x !== val);
       if (key === 'assistants') {
         state.onDutyTransport = state.onDutyTransport.filter(x => x !== val);
+        if (state.settings.lokomatStaff === val) state.settings.lokomatStaff = '';
+        if (state.settings.tuoNiuStaff === val) state.settings.tuoNiuStaff = '';
+        if (state.observatoryStaff === val) state.observatoryStaff = '';
+        state.transportSubs = (state.transportSubs || []).filter(x => x.sub !== val && x.replaced !== val);
         commitActiveSessionTransportToMap();
       }
       persistState(true);
@@ -7389,8 +7781,10 @@
           state.sessionResetAt[resetSid] = resetNow;
           state.date = todayISO();
           ensureSessionTransportMap();
-          state.sessionTransportState[resetSid] = { onDutyTransport: [], transportCounter: 0 };
+          state.sessionTransportState[resetSid] = { onDutyTransport: [], transportCounter: 0, observatoryStaff: '', transportSubs: [] };
           state.onDutyTransport = [];
+          state.observatoryStaff = '';
+          state.transportSubs = [];
           state.transportCounter = 0;
           hasUnsavedDailyWork = false;
           state.patients.forEach(pt => {
