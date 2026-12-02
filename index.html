@@ -1025,6 +1025,62 @@
       display: none;
     }
     .page-lock-error.show { display: block; }
+
+    .m-temp-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #f59e0b;
+      margin-left: 5px;
+      vertical-align: middle;
+    }
+    .m-add-ex-btn {
+      width: 100%;
+      padding: 13px 15px;
+      border-radius: 14px;
+      background: #1e293b;
+      color: #38bdf8;
+      border: 2px dashed #38bdf8;
+      font-size: 18px;
+      font-weight: 900;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+    }
+    .m-add-ex-btn:hover { background: #0f172a; }
+    .m-preset-chip {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 14.5px;
+      font-weight: 800;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1.5px solid #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .m-preset-chip:active { background: #e0f2fe; border-color: #0284c7; }
+    .m-dur-chip {
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 800;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1.5px solid #cbd5e1;
+    }
+    .m-dur-chip.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
   </style>
 </head>
 <body>
@@ -1453,7 +1509,7 @@
     </div>
   </div>
 
-  <!-- 彈窗 10：🚐 接送總表（按助理分組，吊機／雙人高亮，只顯示床號） -->
+  <!-- 彈窗 10：🚐 接送總表（含床號與病人遮罩姓名，吊機／雙人高亮） -->
   <div id="transportSummaryModal" class="modal-backdrop" onclick="onBackdrop(event, 'transportSummaryModal')">
     <div class="modal-box lg">
       <div class="modal-header">
@@ -1494,6 +1550,21 @@
       </div>
       <div class="modal-footer">
         <button class="btn-primary" onclick="closeModal('midBpModal')">完成並關閉</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- 彈窗 12：📱 QR Code 病人介面新增臨時運動（預設選單點選） -->
+  <div id="mobileAddExModal" class="modal-backdrop" onclick="onBackdrop(event, 'mobileAddExModal')">
+    <div class="modal-box lg" style="max-width:560px;">
+      <div class="modal-header">
+        <div class="modal-title" id="mobileAddExTitle">＋ 新增臨時運動</div>
+        <button class="modal-close" onclick="closeModal('mobileAddExModal')">✕</button>
+      </div>
+      <div class="modal-body" id="mobileAddExBody"></div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('mobileAddExModal')">關閉</button>
       </div>
     </div>
   </div>
@@ -2090,6 +2161,7 @@
           plannedMin: Number(pick('plannedMin', 15)) || 15,
           countUp: Boolean(pick('countUp', false)),
           mustDo: Boolean(pick('mustDo', false)),
+          isTemp: Boolean(pick('isTemp', false)),
           note: pick('note', ''),
           schedule: pick('schedule', '每日')
         });
@@ -2457,7 +2529,7 @@
     }
 
     /** 上傳至 Firebase：分層按需寫入（patients 用獨立 child transaction，設定與接送用 update，絕不碰 reset_backups、絕不傳 undefined） */
-    async function pushStateToFirebase(forceAll = false) {
+    async function pushStateToFirebase(forceAll = false, opts = {}) {
       if (isApplyingRemoteUpdate) return;
       if (!fbRef || !hasInitialRemoteSync || !navigator.onLine) {
         hasPendingOfflineChanges = true;
@@ -2484,7 +2556,8 @@
         const transportJson = JSON.stringify(transportBundle);
         const patientsJson = JSON.stringify(syncPatients);
 
-        const settingsChanged = forceAll || !lastSyncedSettingsJson || settingsJson !== lastSyncedSettingsJson;
+        const skipSettings = Boolean(opts && opts.skipSettings);
+        const settingsChanged = skipSettings ? false : (forceAll || !lastSyncedSettingsJson || settingsJson !== lastSyncedSettingsJson);
         const transportChanged = forceAll || !lastSyncedTransportJson || transportJson !== lastSyncedTransportJson;
         const patientsChanged = forceAll || !lastSyncedPatientsJson || patientsJson !== lastSyncedPatientsJson;
 
@@ -2536,7 +2609,14 @@
         await fbRef.update(sanitizeForFirebase(patch));
 
         state._lastUpdatedAt = now;
-        recordSyncedLayerSnapshots(committedPatients);
+        if (skipSettings) {
+          try {
+            lastSyncedTransportJson = transportJson;
+            lastSyncedPatientsJson = JSON.stringify(sanitizeForFirebase(committedPatients));
+          } catch (e) {}
+        } else {
+          recordSyncedLayerSnapshots(committedPatients);
+        }
         hasPendingOfflineChanges = false;
         hasDirtyUnpushedChanges = false;
 
@@ -3016,6 +3096,7 @@
         plannedMin: opts.plannedMin !== undefined ? Number(opts.plannedMin) : defMin,
         countUp: Boolean(opts.countUp),
         mustDo: Boolean(opts.mustDo),
+        isTemp: Boolean(opts.isTemp),
         note: opts.note || '',
         schedule: opts.schedule || '每日',
         status: 'pending',
@@ -3299,7 +3380,7 @@
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
     }
 
-    function persistState(broadcast = true) {
+    function persistState(broadcast = true, opts = {}) {
       if (state) state._isFreshDefault = false;
       hasUnsavedDailyWork = true;
       if (broadcast) hasDirtyUnpushedChanges = true;
@@ -3307,7 +3388,7 @@
       if (broadcast && syncChannel) {
         try { syncChannel.postMessage({ type: 'SYNC_STATE', state }); } catch (e) {}
       }
-      if (broadcast) pushStateToFirebase();
+      if (broadcast) pushStateToFirebase(false, opts);
     }
 
     function exportUpdatedSelfHtml() {
@@ -3798,13 +3879,16 @@
         const m = computeExMetrics(ex, pt);
         if (ex.status === 'pending') {
           return `
-            <button class="m-ex-btn" onclick="mobileStartEx('${pt.id}', '${ex.id}')">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:22px; font-weight:900;">${ex.mustDo ? '★ ' : ''}${esc(ex.name)}</span>
-                <span style="font-size:16px; font-weight:800; color:#0369a1; background:#e0f2fe; padding:4px 10px; border-radius:8px;">▶ 點擊開始 (${ex.plannedMin}m)</span>
+            <div class="m-ex-btn" role="button" onclick="mobileStartEx('${pt.id}', '${ex.id}')">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span style="font-size:22px; font-weight:900;">${ex.mustDo ? '★ ' : ''}${esc(ex.name)}${ex.isTemp ? '<span class="m-temp-badge">臨時</span>' : ''}</span>
+                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                  ${ex.isTemp ? `<button type="button" style="font-size:13px; font-weight:900; color:#dc2626; background:#fee2e2; border:1px solid #fca5a5; padding:4px 8px; border-radius:8px;" onclick="event.stopPropagation(); removeMobileTempEx('${pt.id}', '${ex.id}')">✕ 移除</button>` : ''}
+                  <span style="font-size:16px; font-weight:800; color:#0369a1; background:#e0f2fe; padding:4px 10px; border-radius:8px;">▶ 開始 (${ex.plannedMin}m)</span>
+                </div>
               </div>
               ${ex.note ? `<div style="font-size:14px; color:#64748b; font-weight:700;">備註：${esc(ex.note)}</div>` : ''}
-            </button>
+            </div>
           `;
         }
         if (ex.status === 'running' || ex.status === 'paused') {
@@ -3814,7 +3898,7 @@
           return `
             <div class="m-ex-btn is-running ${stageCls}" data-ex-card="${ex.id}">
               <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:22px; font-weight:900;">${esc(ex.name)}</span>
+                <span style="font-size:22px; font-weight:900;">${esc(ex.name)}${ex.isTemp ? '<span class="m-temp-badge">臨時</span>' : ''}</span>
                 ${staffStr ? `<span style="background:#0f172a; color:#fff; padding:3px 9px; border-radius:7px; font-weight:900;">${esc(staffStr)}</span>` : ''}
               </div>
               <div class="m-ex-timer tabular" data-timer-ex="${ex.id}">${timeStr}</div>
@@ -3868,11 +3952,116 @@
             <span>${walkDone ? `✓ 已行 ${totalWalkDist}m (＋加記)` : '＋ 記錄步行'}</span>
           </button>
 
+          <button type="button" class="m-add-ex-btn" onclick="openMobileAddExModal('${pt.id}')">
+            ＋ 新增臨時運動（點選預設選單）
+          </button>
+
           <div style="display:flex; flex-direction:column; gap:10px;">
-            ${exCardsHtml}
+            ${exCardsHtml || '<div style="text-align:center; color:#94a3b8; padding:14px; font-size:14px; font-weight:700;">暫未有預設運動，可按上方「＋ 新增臨時運動」加入</div>'}
           </div>
         </div>
       `;
+    }
+
+    let mobileAddExCtx = { ptId: null, overrideMin: 0, note: '' };
+
+    function openMobileAddExModal(ptId) {
+      const pt = state.patients.find(p => p.id === ptId);
+      if (!pt) return;
+      mobileAddExCtx = { ptId, overrideMin: 0, note: '' };
+      document.getElementById('mobileAddExTitle').textContent = `＋ 新增臨時運動（${pt.bed}號床）`;
+      renderMobileAddExModalBody();
+      openModal('mobileAddExModal');
+    }
+
+    function setMobileAddExMin(m) {
+      mobileAddExCtx.overrideMin = Number(m) || 0;
+      renderMobileAddExModalBody();
+    }
+
+    function renderMobileAddExModalBody() {
+      const pt = state.patients.find(p => p.id === mobileAddExCtx.ptId);
+      if (!pt) return;
+      const ptSid = getPatientEffectiveSessionId(pt);
+      const lib = getExerciseLibraryForSession(ptSid);
+      const durOptions = [
+        { val: 0, label: '依項目預設' },
+        { val: 10, label: '10 分鐘' },
+        { val: 15, label: '15 分鐘' },
+        { val: 20, label: '20 分鐘' },
+        { val: 30, label: '30 分鐘' }
+      ];
+
+      const catsHtml = EX_CATEGORIES.map(cat => {
+        const items = lib.filter(x => (x.category || '功能性治療') === cat);
+        if (!items.length) return '';
+        return `
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:9px 10px;">
+            <div style="font-size:12.5px; font-weight:900; color:#0f4c81; margin-bottom:7px;">📁 ${esc(cat)}</div>
+            <div style="display:flex; flex-wrap:wrap; gap:7px;">
+              ${items.map(item => {
+                const showMin = mobileAddExCtx.overrideMin > 0 ? mobileAddExCtx.overrideMin : (Number(item.defaultMin) || 15);
+                return `
+                  <button type="button" class="m-preset-chip"
+                          onclick="addMobileTempExercise('${pt.id}', '${esc(item.name)}', '${esc(item.category || cat)}', ${Number(item.defaultMin) || 15}, '${esc(item.mode || 'countdown')}')">
+                    <span>＋ ${esc(item.name)}</span>
+                    <span style="font-size:12px; color:#64748b; font-weight:700;">${showMin}m</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('mobileAddExBody').innerHTML = `
+        <div style="background:#f0f9ff; border:1.5px solid #7dd3fc; border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+          <div style="font-size:12.5px; font-weight:900; color:#0369a1;">點選下方預設運動即加入今節（重置運動時會自動清除臨時項目，不影響常規處方）：</div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            <span style="font-size:12px; font-weight:800; color:#334155;">時間：</span>
+            ${durOptions.map(opt => `
+              <button type="button" class="m-dur-chip ${mobileAddExCtx.overrideMin === opt.val ? 'active' : ''}" onclick="setMobileAddExMin(${opt.val})">${opt.label}</button>
+            `).join('')}
+          </div>
+          <input id="mobileTempExNote" type="text" class="text-input" placeholder="備註（選填，例如：2lb / 左膝）"
+                 value="${esc(mobileAddExCtx.note || '')}" oninput="mobileAddExCtx.note=this.value" />
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          ${catsHtml || '<div class="empty-box">此節暫無預設運動清單</div>'}
+        </div>
+      `;
+    }
+
+    function addMobileTempExercise(ptId, name, category, defaultMin, mode) {
+      const pt = state.patients.find(p => p.id === ptId);
+      if (!pt) return;
+      const plannedMin = mobileAddExCtx.overrideMin > 0 ? mobileAddExCtx.overrideMin : (Number(defaultMin) || state.settings.defaultExMin || 15);
+      const note = (mobileAddExCtx.note || '').trim();
+      const newEx = makeEx(name, {
+        category: category || inferCategoryFromExName(name),
+        plannedMin,
+        countUp: mode === 'stopwatch',
+        note,
+        isTemp: true
+      });
+      pt.exercises.push(newEx);
+      pt._prescriptionUpdatedAt = Date.now();
+      closeModal('mobileAddExModal');
+      persistState(true, { skipSettings: true });
+      renderWorkspace();
+      showToast(`✓ 已為 ${pt.bed}號床加入臨時運動「${name}」(${plannedMin}m)`);
+    }
+
+    function removeMobileTempEx(ptId, exId) {
+      const pt = state.patients.find(p => p.id === ptId);
+      if (!pt) return;
+      const ex = pt.exercises.find(e => e.id === exId);
+      if (!ex || !ex.isTemp) return;
+      pt.exercises = pt.exercises.filter(e => e.id !== exId);
+      pt._prescriptionUpdatedAt = Date.now();
+      persistState(true, { skipSettings: true });
+      renderWorkspace();
+      showToast(`已移除臨時運動「${ex.name}」`);
     }
 
     function toggleMobileStaff(ch) {
@@ -4276,7 +4465,7 @@
                        ondragover="event.preventDefault()"
                        ondrop="event.stopPropagation(); dropPcExOrder('${pt.id}', '${ex.id}')"
                        onclick="handlePendingExClick('${pt.id}', '${ex.id}')">
-                    <div class="ex-head"><span class="ex-name">${ex.mustDo ? '<span class="star-mark">★</span>' : ''}${esc(ex.name)}</span><span style="font-size:11px; font-weight:800; color:#64748b;">${ex.plannedMin}m</span></div>
+                    <div class="ex-head"><span class="ex-name">${ex.mustDo ? '<span class="star-mark">★</span>' : ''}${esc(ex.name)}${ex.isTemp ? '<span class="m-temp-badge">臨時</span>' : ''}</span><span style="font-size:11px; font-weight:800; color:#64748b;">${ex.plannedMin}m</span></div>
                     <div class="ex-sub"><span>${esc(ex.note || '點一下開始')}</span></div>
                   </div>
                 `;
@@ -4928,7 +5117,7 @@
       });
 
       const rowsHtml = !presentPts.length
-        ? `<tr><td colspan="4" style="text-align:center; padding:14px; color:#64748b;">目前沒有今日出席病人</td></tr>`
+        ? `<tr><td colspan="5" style="text-align:center; padding:14px; color:#64748b;">目前沒有今日出席病人</td></tr>`
         : presentPts.map(pt => {
             const extras = pt.transportExtras || [];
             const special = isSpecial(pt);
@@ -4951,9 +5140,13 @@
               ? `<span style="display:inline-block; padding:2px 9px; border-radius:999px; background:${staffCol}; color:#fff; font-weight:900; font-size:12px;">${esc(staff)}</span>`
               : `<span style="display:inline-block; padding:2px 7px; border-radius:999px; background:#e2e8f0; color:#64748b; font-weight:800; font-size:11.5px;">未指派</span>`;
 
+            const ptMeta = getSessionMeta(getPatientEffectiveSessionId(pt));
+            const bedDisp = (!ptMeta.isL2Fixed && pt.ward) ? `${pt.ward}-${pt.bed}號床` : `${pt.bed}號床`;
+            const maskedPtName = maskName(pt.name);
             return `
               <tr style="${rowStyle}">
-                <td class="tabular" style="padding:5px 8px; font-weight:900; font-size:13.5px; white-space:nowrap;">${esc(pt.bed)}號床</td>
+                <td class="tabular" style="padding:5px 8px; font-weight:900; font-size:13.5px; white-space:nowrap;">${esc(bedDisp)}</td>
+                <td style="padding:5px 8px; font-weight:900; font-size:13.5px; white-space:nowrap; color:#0f172a;">${esc(maskedPtName)}</td>
                 <td style="padding:5px 8px; white-space:nowrap;">${pt.transportMode ? `<span style="padding:1px 7px; border-radius:5px; background:#fef3c7; border:1px solid #fcd34d; color:#92400e; font-weight:800; font-size:12px;">${esc(pt.transportMode)}</span>` : '<span style="color:#94a3b8;">-</span>'}</td>
                 <td style="padding:5px 8px;">${extrasHtml}</td>
                 <td style="padding:5px 8px; text-align:right; white-space:nowrap;">${staffHtml}</td>
@@ -4967,6 +5160,7 @@
             <thead>
               <tr>
                 <th style="padding:6px 8px;">床號</th>
+                <th style="padding:6px 8px;">姓名（遮罩）</th>
                 <th style="padding:6px 8px;">接送方式</th>
                 <th style="padding:6px 8px;">特別設備／提醒</th>
                 <th style="padding:6px 8px; text-align:right;">接送助理</th>
@@ -4984,13 +5178,19 @@
     }
 
     function copyTransportSummary() {
-      const presentPts = state.patients.filter(p => p.attendance === 'present' && isPatientInSelectedSession(p));
+      const presentPts = state.patients
+        .filter(p => p.attendance === 'present' && isPatientInSelectedSession(p))
+        .slice()
+        .sort((a, b) => bedNumeric(a.bed) - bedNumeric(b.bed));
       const lines = [`【今日接送總表 ${todayISO()}】`];
       presentPts.forEach(pt => {
+        const ptMeta = getSessionMeta(getPatientEffectiveSessionId(pt));
+        const bedDisp = (!ptMeta.isL2Fixed && pt.ward) ? `${pt.ward}-${pt.bed}號床` : `${pt.bed}號床`;
+        const maskedPtName = maskName(pt.name);
         const mode = pt.transportMode ? `[${pt.transportMode}]` : '';
         const extras = (pt.transportExtras || []).map(x => (x.includes('吊機') || x.includes('雙人')) ? `⚠️${x}` : x).join(' ');
         const staff = (pt.transportStaff || '').trim() || '未指派';
-        lines.push(`- ${pt.bed}號床 ${mode} ${extras} → ${staff}`.replace(/\s+/g, ' ').trim());
+        lines.push(`- ${bedDisp} ${maskedPtName} ${mode} ${extras} → ${staff}`.replace(/\s+/g, ' ').trim());
       });
       const text = lines.join('\n');
       navigator.clipboard?.writeText(text).then(() => showToast('📋 已複製接送總表文字版！')).catch(() => showToast('複製失敗，請手動選取'));
@@ -7164,19 +7364,21 @@
           <div style="background:#fef2f2; border:1.5px solid #fca5a5; color:#991b1b; padding:9px 11px; border-radius:8px; font-weight:800;">
             系統會先自動將今日運動狀態與 Documentation 備份至雲端，然後清除以下今日紀錄：
             <ul style="margin:5px 0 0 18px; font-weight:700;">
-              <li>所有運動項目完成度、計時與提早結束／運動反應紀錄</li>
+              <li>所有運動項目完成度、計時、提早結束紀錄及今日臨時加入的運動</li>
               <li>所有血壓與脈搏紀錄（BP / HR）</li>
               <li>所有步行訓練紀錄</li>
-              <li>今日當值 PCA 名單及所有病人接送 PCA 指派</li>
+              <li>今日當值 PCA 勾選狀態及所有病人接送 PCA 指派</li>
             </ul>
           </div>
           <div style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:7px 11px; border-radius:8px; font-size:13px; font-weight:700;">
-            ✓ 所有病人名單、床號、助行器、特別備註、運動處方及系統設定皆會完整保留。
+            ✓ 所有系統設定頁內容（人員名單、運動項目庫、Email、場地節數、連線與加密設定）及所有病人名單與常規處方皆 100% 保留不受影響。
           </div>
         </div>`,
-        '備份並全部重置',
+        '備份並重置本節運動',
         '#dc2626',
         async () => {
+          // 鎖定保護系統設定頁所有內容，確保重置過程絕不會改動或回寫 settings 節點
+          const preservedSettings = JSON.parse(JSON.stringify(state.settings));
           try {
             await backupDailyRecordBeforeReset();
           } catch (e) {}
@@ -7200,6 +7402,8 @@
             pt.transportTime = '';
             pt.walkLogs = [];
             pt.bpLogs = [];
+            // 移除今日臨時加入的運動，保留所有常規處方並重設為未開始
+            pt.exercises = (pt.exercises || []).filter(ex => !ex.isTemp);
             pt.exercises.forEach(ex => {
               ex.status = 'pending';
               ex._resetAt = resetNow;
@@ -7218,9 +7422,10 @@
               localCriticalAlertedIds.delete(ex.id);
             });
           });
-          persistState(true);
+          state.settings = preservedSettings;
+          persistState(true, { skipSettings: true });
           renderWorkspace();
-          showToast(`🔄 已備份並僅重置「${resetMeta.location} ${resetMeta.shortLabel}」，其他節數不受影響`);
+          showToast(`🔄 已備份並重置「${resetMeta.location} ${resetMeta.shortLabel}」，系統設定頁內容完整保留`);
         }
       );
     }
