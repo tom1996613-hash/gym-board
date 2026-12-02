@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-HK"><head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>復康運動室電子看板</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="data:," />
   <style>
     /* ==========================================================================
        1. 全域設計系統與色彩變數
@@ -1025,46 +1026,40 @@
     }
     .page-lock-error.show { display: block; }
   </style>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script></head>
+</head>
 <body>
 
   <!-- 簡單網頁密碼鎖遮罩 -->
-  <div id="page-lock-overlay" style="display: flex;">
+  <div id="page-lock-overlay">
     <div class="page-lock-card">
       <div class="page-lock-icon">🔒</div>
       <div class="page-lock-title">部門存取密碼鎖</div>
       <div class="page-lock-hint">密碼提示：部門電話（關閉分頁後需重新輸入）</div>
-      <input id="simple-lock-input" type="password" class="page-lock-input" onkeydown="if(event.key==='Enter') unlockSimplePageLock()" placeholder="輸入密碼...">
+      <input id="simple-lock-input" type="password" class="page-lock-input"
+             onkeydown="if(event.key==='Enter') unlockSimplePageLock()" placeholder="輸入密碼..." />
       <button type="button" class="page-lock-btn" onclick="unlockSimplePageLock()">解鎖進入</button>
       <div id="simple-lock-error" class="page-lock-error">密碼錯誤，請再試一次。</div>
     </div>
   </div>
 
   <!-- 頂部工具列 -->
-  <header id="topbar" class="topbar" style="display: flex;">
+  <header id="topbar" class="topbar">
     <div class="topbar-left">
       <div class="brand-badge">PT</div>
       <div style="min-width:0;">
-        <div class="brand-title" id="topbarTitle">GYM · C3 第3節 [PM男]</div>
+        <div class="brand-title" id="topbarTitle">復康運動室電子看板與排程系統</div>
         <div class="brand-sub">
-          <span id="topbarSub">2026-12-02（星期三）</span>
-          <span id="syncStatusPill" class="sync-pill online" style="cursor:pointer;" onclick="openSettingsModal('firebase');">☁️ 已同步（全名不存雲端）</span>
+          <span id="topbarSub">今日排程</span>
+          <span id="syncStatusPill" class="sync-pill" style="cursor:pointer;" onclick="openSettingsModal('firebase');">💾 準備連線雲端...</span>
         </div>
       </div>
     </div>
 
     <div class="topbar-controls">
-      <div id="topbarLocationSessionGroup" style="display:inline-flex; flex-wrap:wrap; align-items:center; gap:5px;">
-          <div class="seg-group" title="選擇場地 Location">
-            <button class="seg-top-btn active" style="background:#0d9488;" onclick="setCurrentLocation('C3')">🏥 C3</button>
-          </div>
-          <div class="seg-group" title="選擇該場地節數 Session">
-            <button class="seg-top-btn " onclick="setCurrentSession('C3_S2')">第2節 [AM女]</button><button class="seg-top-btn active" onclick="setCurrentSession('C3_S3')">第3節 [PM男]</button>
-          </div>
-        </div>
+      <div id="topbarLocationSessionGroup" style="display:inline-flex; flex-wrap:wrap; align-items:center; gap:5px;"></div>
 
       <div class="seg-group">
-        <button class="seg-top-btn active" data-view="split" onclick="setViewMode('split')">雙畫面</button>
+        <button class="seg-top-btn" data-view="split" onclick="setViewMode('split')">雙畫面</button>
         <button class="seg-top-btn" data-view="pc" onclick="setViewMode('pc')">操作台</button>
         <button class="seg-top-btn" data-view="tv" onclick="setViewMode('tv')">全頁電視</button>
       </div>
@@ -1074,7 +1069,7 @@
 
       <div class="seg-group">
         <button class="seg-top-btn" data-page="0" onclick="setTvPageSize(0)">全部顯示</button>
-        <button class="seg-top-btn active" data-page="5" onclick="setTvPageSize(5)">每頁 5 人</button>
+        <button class="seg-top-btn" data-page="5" onclick="setTvPageSize(5)">每頁 5 人</button>
         <button class="seg-top-btn" data-page="4" onclick="setTvPageSize(4)">每頁 4 人</button>
       </div>
 
@@ -1091,1087 +1086,11 @@
   </header>
 
   <!-- 主工作區 -->
-  <main id="workspace" class="workspace mode-split">
-          <section class="split-pane split-pane-pc">
-            <div class="pane-banner" style="margin:-10px -12px 9px -12px;">
-              <span>💻 電腦操作台</span>
-              <span>今日排程</span>
-            </div>
-            
-        <div class="transport-bar">
-          <div class="transport-bar-top">
-            <span class="transport-title">🚐 今日接送計數</span>
-            <div style="display:flex; flex-wrap:wrap; gap:5px;">
-              <button class="btn-primary" style="padding:4px 9px; font-size:11.5px; background:#0284c7;" onclick="autoAssignTransport()" title="按當值助理排位次序，由細床號到大床號自動順排給出席病人">⚡ 自動分配接送</button>
-              <button class="btn-primary" style="padding:4px 9px; font-size:11.5px; background:#0f766e;" onclick="openTransportSummaryModal()">📋 接送總表</button>
-              <button class="mini-action-btn" onclick="showDutyDrawer=!showDutyDrawer; renderWorkspace();">👤 當值助理</button>
-              <button class="seg-btn active" onclick="pcSortMode='clinical'; renderWorkspace();">排程順序</button>
-              <button class="seg-btn " onclick="pcSortMode='transport'; renderWorkspace();">接送次序</button>
-            </div>
-          </div>
-          <div class="transport-pills">
-            <span class="tr-stat-pill next-turn">微 <span class="tr-stat-num tabular">0</span></span><span class="tr-stat-pill ">欣 <span class="tr-stat-num tabular">2</span></span><span class="tr-stat-pill ">妹 <span class="tr-stat-num tabular">1</span></span><span class="tr-stat-pill ">Jenny <span class="tr-stat-num tabular">1</span></span><span class="tr-stat-pill ">Lian <span class="tr-stat-num tabular">1</span></span><span class="tr-stat-pill next-turn">Kenny <span class="tr-stat-num tabular">0</span></span>
-          </div>
-          
-        </div>
-
-        <div class="pc-toolbar">
-          <div class="filter-chips">
-            <button class="filter-chip " style="border-color:#0f766e; color:#0f766e;" onclick="setCurrentSession('C3_S2')">C3 第2節 [AM女]</button><button class="filter-chip active" style="background:#0f766e; border-color:#0f766e;" onclick="setCurrentSession('C3_S3')">C3 第3節 [PM男]</button>
-            <span style="color:#cbd5e1; margin:0 2px;">|</span>
-            <button class="filter-chip active" onclick="therapistFilter='ALL'; renderWorkspace();">全部治療師 (12)</button>
-            <button class="filter-chip " style="border-color:#4f46e5; color:#4f46e5;" onclick="therapistFilter='江'; renderWorkspace();">江</button><button class="filter-chip " style="border-color:#0f766e; color:#0f766e;" onclick="therapistFilter='馬'; renderWorkspace();">馬</button><button class="filter-chip " style="border-color:#be185d; color:#be185d;" onclick="therapistFilter='略'; renderWorkspace();">略</button><button class="filter-chip " style="border-color:#b45309; color:#b45309;" onclick="therapistFilter='吳'; renderWorkspace();">吳</button><button class="filter-chip " style="border-color:#1d4ed8; color:#1d4ed8;" onclick="therapistFilter='區'; renderWorkspace();">區</button><button class="filter-chip " style="border-color:#7e22ce; color:#7e22ce;" onclick="therapistFilter='謝'; renderWorkspace();">謝</button><button class="filter-chip " style="border-color:#047857; color:#047857;" onclick="therapistFilter='黃'; renderWorkspace();">黃</button><button class="filter-chip " style="border-color:#c2410c; color:#c2410c;" onclick="therapistFilter='陳'; renderWorkspace();">陳</button><button class="filter-chip " style="border-color:#0369a1; color:#0369a1;" onclick="therapistFilter='譚'; renderWorkspace();">譚</button><button class="filter-chip " style="border-color:#374151; color:#374151;" onclick="therapistFilter='KK'; renderWorkspace();">KK</button><button class="filter-chip " style="border-color:#4f46e5; color:#4f46e5;" onclick="therapistFilter='胡'; renderWorkspace();">胡</button><button class="filter-chip " style="border-color:#0f766e; color:#0f766e;" onclick="therapistFilter='張'; renderWorkspace();">張</button><button class="filter-chip " style="border-color:#be185d; color:#be185d;" onclick="therapistFilter='梁'; renderWorkspace();">梁</button><button class="filter-chip " style="border-color:#b45309; color:#b45309;" onclick="therapistFilter='林'; renderWorkspace();">林</button>
-          </div>
-          <div style="display:inline-flex; align-items:center; gap:6px;">
-            <button type="button" class="seg-btn " style="" onclick="toggleSessionTrackStaff('C3_S3', true)" title="獨立開關本節運動開始／結束是否需要選定助理">⚡ 本節運動免選助理</button>
-            <button class="btn-primary" onclick="openPatientEditor(null)">＋ 新增病人</button>
-          </div>
-        </div>
-
-        
-          <div class="band-header"><span>① 等待開始</span><span class="band-count waiting">7 位</span></div>
-          
-        <article class="pc-card risk-fall  ">
-          <div class="pc-card-top">
-            <div class="pc-meta-left">
-              <span class="bed-badge tabular">18<span class="sym fall">▲</span></span>
-              <span class="pc-name">周X綸</span>
-              <span class="pc-tag therapist" style="background:#0f766e;">馬</span>
-              <button class="tr-assigned-pill" onclick="openTransportPickerPtId='pt_mwxqj02a_j1jsr'; renderWorkspace();">接送:Jenny</button>
-              <span class="pc-tag tr-mode">車</span>
-              
-              <span class="side-box" title="患側：Bi"><span class="side-half side-bad">左</span><span class="side-half side-bad">右</span></span>
-              <span class="pc-tag">Rollator</span>
-              
-              <span class="pc-tag">2A</span>
-              <button class="pc-tag walk-btn " onclick="openWalkModal('pt_mwxqj02a_j1jsr')">🚶 步行</button>
-              <button class="pc-tag bp-btn" onclick="openBpModal('pt_mwxqj02a_j1jsr')">💓 血壓 (1)</button>
-            </div>
-            <div class="pc-card-actions">
-              <select class="att-select" onchange="changeAttendance('pt_mwxqj02a_j1jsr', this.value)">
-                <option value="present" selected="">今日出席</option>
-                <option value="absent">請假・檢查</option>
-                <option value="discharged">已出院</option>
-              </select>
-              <button class="mini-action-btn" onclick="openPatientEditor('pt_mwxqj02a_j1jsr')">✏️ 編輯</button>
-            </div>
-          </div>
-
-          
-          
-
-          <div class="pc-ex-row">
-            
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqj02a_j1jsr', exId:'ex_mwxqjr1o_5m85w'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqj02a_j1jsr', 'ex_mwxqjr1o_5m85w')" onclick="handlePendingExClick('pt_mwxqj02a_j1jsr', 'ex_mwxqjr1o_5m85w')">
-                    <div class="ex-head"><span class="ex-name">OB腳</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqj02a_j1jsr', exId:'ex_mwxqjvn8_8nam0'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqj02a_j1jsr', 'ex_mwxqjvn8_8nam0')" onclick="handlePendingExClick('pt_mwxqj02a_j1jsr', 'ex_mwxqjvn8_8nam0')">
-                    <div class="ex-head"><span class="ex-name">腳單車</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqj02a_j1jsr', exId:'ex_mwxqjmp0_b4ynr'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqj02a_j1jsr', 'ex_mwxqjmp0_b4ynr')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ NuStep</span></div>
-                  <div class="ex-sub"><span class="tabular">16:14</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqj02a_j1jsr','ex_mwxqjmp0_b4ynr')">重做</button></div>
-                </div>
-              
-                <div class="pc-ex status-early_stopped" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqj02a_j1jsr', exId:'ex_mwxqk5wx_r23wx'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqj02a_j1jsr', 'ex_mwxqk5wx_r23wx')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:none;">⚠ 企枱</span></div>
-                  <div class="ex-sub"><span class="tabular">04:54</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqj02a_j1jsr','ex_mwxqk5wx_r23wx')">重做</button></div>
-                </div>
-              
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqj02a_j1jsr', exId:'ex_mx49w6vy_m7rm7'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqj02a_j1jsr', 'ex_mx49w6vy_m7rm7')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ 手單車</span></div>
-                  <div class="ex-sub"><span class="tabular">22:07</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqj02a_j1jsr','ex_mx49w6vy_m7rm7')">重做</button></div>
-                </div>
-              
-          </div>
-        </article>
-      
-        <article class="pc-card risk-fall  ">
-          <div class="pc-card-top">
-            <div class="pc-meta-left">
-              <span class="bed-badge tabular">19<span class="sym fall">▲</span></span>
-              <span class="pc-name">吳X權</span>
-              <span class="pc-tag therapist" style="background:#4f46e5;">江</span>
-              <button class="tr-assigned-pill" onclick="openTransportPickerPtId='pt_mwxqkku9_mpblb'; renderWorkspace();">接送:凌</button>
-              <span class="pc-tag tr-mode">車</span>
-              <span class="pc-tag tr-extra">雙人</span>
-              <span class="side-box" title="患側：Bi"><span class="side-half side-bad">左</span><span class="side-half side-bad">右</span></span>
-              <span class="pc-tag">Unaided</span>
-              
-              <span class="pc-tag">2A</span>
-              <button class="pc-tag walk-btn " onclick="openWalkModal('pt_mwxqkku9_mpblb')">🚶 步行</button>
-              <button class="pc-tag bp-btn" onclick="openBpModal('pt_mwxqkku9_mpblb')">💓 血壓</button>
-            </div>
-            <div class="pc-card-actions">
-              <select class="att-select" onchange="changeAttendance('pt_mwxqkku9_mpblb', this.value)">
-                <option value="present" selected="">今日出席</option>
-                <option value="absent">請假・檢查</option>
-                <option value="discharged">已出院</option>
-              </select>
-              <button class="mini-action-btn" onclick="openPatientEditor('pt_mwxqkku9_mpblb')">✏️ 編輯</button>
-            </div>
-          </div>
-
-          
-          
-
-          <div class="pc-ex-row">
-            
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqkku9_mpblb', exId:'ex_mwxql9qg_g8c2f'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqkku9_mpblb', 'ex_mwxql9qg_g8c2f')" onclick="handlePendingExClick('pt_mwxqkku9_mpblb', 'ex_mwxql9qg_g8c2f')">
-                    <div class="ex-head"><span class="ex-name">NuStep</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqkku9_mpblb', exId:'ex_mwxqlbwe_t35eb'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqkku9_mpblb', 'ex_mwxqlbwe_t35eb')" onclick="handlePendingExClick('pt_mwxqkku9_mpblb', 'ex_mwxqlbwe_t35eb')">
-                    <div class="ex-head"><span class="ex-name">企枱</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqkku9_mpblb', exId:'ex_mwxqldiq_7r5t6'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqkku9_mpblb', 'ex_mwxqldiq_7r5t6')" onclick="handlePendingExClick('pt_mwxqkku9_mpblb', 'ex_mwxqldiq_7r5t6')">
-                    <div class="ex-head"><span class="ex-name">手單車</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqkku9_mpblb', exId:'ex_mwxqlhx3_m5fhh'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqkku9_mpblb', 'ex_mwxqlhx3_m5fhh')" onclick="handlePendingExClick('pt_mwxqkku9_mpblb', 'ex_mwxqlhx3_m5fhh')">
-                    <div class="ex-head"><span class="ex-name">舉棍</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>2lb</span></div>
-                  </div>
-                
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqkku9_mpblb', exId:'ex_mwxqlg0w_gdhto'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqkku9_mpblb', 'ex_mwxqlg0w_gdhto')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ 腳單車</span></div>
-                  <div class="ex-sub"><span class="tabular">16:03</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqkku9_mpblb','ex_mwxqlg0w_gdhto')">重做</button></div>
-                </div>
-              
-          </div>
-        </article>
-      
-        <article class="pc-card risk-none  ">
-          <div class="pc-card-top">
-            <div class="pc-meta-left">
-              <span class="bed-badge tabular">20</span>
-              <span class="pc-name">梁X輝</span>
-              <span class="pc-tag therapist" style="background:#0f766e;">馬</span>
-              <button class="tr-assigned-pill" onclick="openTransportPickerPtId='pt_mwxqlnaq_6i7r0'; renderWorkspace();">接送:欣</button>
-              <span class="pc-tag tr-mode">車</span>
-              
-              <span class="side-box" title="患側：L"><span class="side-half side-bad">左</span><span class="side-half side-ok">右</span></span>
-              <span class="pc-tag">Rollator</span>
-              
-              <span class="pc-tag">2A</span>
-              <button class="pc-tag walk-btn " onclick="openWalkModal('pt_mwxqlnaq_6i7r0')">🚶 步行</button>
-              <button class="pc-tag bp-btn" onclick="openBpModal('pt_mwxqlnaq_6i7r0')">💓 血壓</button>
-            </div>
-            <div class="pc-card-actions">
-              <select class="att-select" onchange="changeAttendance('pt_mwxqlnaq_6i7r0', this.value)">
-                <option value="present" selected="">今日出席</option>
-                <option value="absent">請假・檢查</option>
-                <option value="discharged">已出院</option>
-              </select>
-              <button class="mini-action-btn" onclick="openPatientEditor('pt_mwxqlnaq_6i7r0')">✏️ 編輯</button>
-            </div>
-          </div>
-
-          
-          
-
-          <div class="pc-ex-row">
-            
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqlnaq_6i7r0', exId:'ex_mwxqmdhe_wbkp3'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqlnaq_6i7r0', 'ex_mwxqmdhe_wbkp3')" onclick="handlePendingExClick('pt_mwxqlnaq_6i7r0', 'ex_mwxqmdhe_wbkp3')">
-                    <div class="ex-head"><span class="ex-name">NuStep</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqlnaq_6i7r0', exId:'ex_mwxqmgtl_girkr'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqlnaq_6i7r0', 'ex_mwxqmgtl_girkr')" onclick="handlePendingExClick('pt_mwxqlnaq_6i7r0', 'ex_mwxqmgtl_girkr')">
-                    <div class="ex-head"><span class="ex-name">治療師拉筋</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqlnaq_6i7r0', exId:'ex_mwxqmy5k_puvqc'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqlnaq_6i7r0', 'ex_mwxqmy5k_puvqc')" onclick="handlePendingExClick('pt_mwxqlnaq_6i7r0', 'ex_mwxqmy5k_puvqc')">
-                    <div class="ex-head"><span class="ex-name">沙包</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>左2lb</span></div>
-                  </div>
-                
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqlnaq_6i7r0', exId:'ex_mwxqmn85_cub5u'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqlnaq_6i7r0', 'ex_mwxqmn85_cub5u')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ Sling腳</span></div>
-                  <div class="ex-sub"><span class="tabular">28:14</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqlnaq_6i7r0','ex_mwxqmn85_cub5u')">重做</button></div>
-                </div>
-              
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqlnaq_6i7r0', exId:'ex_mx4aan5b_bajg7'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqlnaq_6i7r0', 'ex_mx4aan5b_bajg7')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ IFT</span></div>
-                  <div class="ex-sub"><span class="tabular">27:10</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqlnaq_6i7r0','ex_mx4aan5b_bajg7')">重做</button></div>
-                </div>
-              
-          </div>
-        </article>
-      
-        <article class="pc-card risk-fall  ">
-          <div class="pc-card-top">
-            <div class="pc-meta-left">
-              <span class="bed-badge tabular">21<span class="sym fall">▲</span><span class="sym pm" title="心臟起搏器">♥</span></span>
-              <span class="pc-name">林X耀</span>
-              <span class="pc-tag therapist" style="background:#0f766e;">馬</span>
-              <button class="tr-assigned-pill" onclick="openTransportPickerPtId='pt_mwxqnfvj_jh779'; renderWorkspace();">接送:Yan</button>
-              <span class="pc-tag tr-mode">車</span>
-              
-              <span class="side-box" title="患側：L"><span class="side-half side-bad">左</span><span class="side-half side-ok">右</span></span>
-              <span class="pc-tag">Rollator</span>
-              <span class="pc-tag aid-extra">+AFO</span>
-              <span class="pc-tag">1A</span>
-              <button class="pc-tag walk-btn " onclick="openWalkModal('pt_mwxqnfvj_jh779')">🚶 步行</button>
-              <button class="pc-tag bp-btn" onclick="openBpModal('pt_mwxqnfvj_jh779')">💓 血壓</button>
-            </div>
-            <div class="pc-card-actions">
-              <select class="att-select" onchange="changeAttendance('pt_mwxqnfvj_jh779', this.value)">
-                <option value="present" selected="">今日出席</option>
-                <option value="absent">請假・檢查</option>
-                <option value="discharged">已出院</option>
-              </select>
-              <button class="mini-action-btn" onclick="openPatientEditor('pt_mwxqnfvj_jh779')">✏️ 編輯</button>
-            </div>
-          </div>
-
-          <div class="pc-note-banner"><span>📌 NSTEMI, RPE&lt;14</span><span>📺 大電視顯示中</span></div>
-          
-
-          <div class="pc-ex-row">
-            
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqnfvj_jh779', exId:'ex_mwxqorja_wvggd'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqnfvj_jh779', 'ex_mwxqorja_wvggd')" onclick="handlePendingExClick('pt_mwxqnfvj_jh779', 'ex_mwxqorja_wvggd')">
-                    <div class="ex-head"><span class="ex-name">Leg press</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqnfvj_jh779', exId:'ex_mwxqozz2_mmpiz'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqnfvj_jh779', 'ex_mwxqozz2_mmpiz')" onclick="handlePendingExClick('pt_mwxqnfvj_jh779', 'ex_mwxqozz2_mmpiz')">
-                    <div class="ex-head"><span class="ex-name">舉棍</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>2lb</span></div>
-                  </div>
-                
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqnfvj_jh779', exId:'ex_mwxqoo9j_1o6l5'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqnfvj_jh779', 'ex_mwxqoo9j_1o6l5')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ NuStep</span></div>
-                  <div class="ex-sub"><span class="tabular">22:30</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqnfvj_jh779','ex_mwxqoo9j_1o6l5')">重做</button></div>
-                </div>
-              
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqnfvj_jh779', exId:'ex_mwxqow72_zzzsa'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqnfvj_jh779', 'ex_mwxqow72_zzzsa')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ 藍平衡</span></div>
-                  <div class="ex-sub"><span class="tabular">17:21</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqnfvj_jh779','ex_mwxqow72_zzzsa')">重做</button></div>
-                </div>
-              
-          </div>
-        </article>
-      
-        <article class="pc-card risk-both  ">
-          <div class="pc-card-top">
-            <div class="pc-meta-left">
-              <span class="bed-badge tabular">22<span class="sym fall">▲</span><span class="sym bp">～</span></span>
-              <span class="pc-name">羅X平</span>
-              <span class="pc-tag therapist" style="background:#0f766e;">馬</span>
-              <button class="tr-assigned-pill" onclick="openTransportPickerPtId='pt_mwxqp9zh_2t0a1'; renderWorkspace();">接送:Lian</button>
-              <span class="pc-tag tr-mode">車</span>
-              
-              <span class="side-box" title="患側：Bi"><span class="side-half side-bad">左</span><span class="side-half side-bad">右</span></span>
-              <span class="pc-tag">Rollator</span>
-              
-              <span class="pc-tag">1A</span>
-              <button class="pc-tag walk-btn " onclick="openWalkModal('pt_mwxqp9zh_2t0a1')">🚶 步行</button>
-              <button class="pc-tag bp-btn" onclick="openBpModal('pt_mwxqp9zh_2t0a1')">💓 血壓</button>
-            </div>
-            <div class="pc-card-actions">
-              <select class="att-select" onchange="changeAttendance('pt_mwxqp9zh_2t0a1', this.value)">
-                <option value="present" selected="">今日出席</option>
-                <option value="absent">請假・檢查</option>
-                <option value="discharged">已出院</option>
-              </select>
-              <button class="mini-action-btn" onclick="openPatientEditor('pt_mwxqp9zh_2t0a1')">✏️ 編輯</button>
-            </div>
-          </div>
-
-          <div class="pc-note-banner"><span>📌 穿壓力襪</span><span>📺 大電視顯示中</span></div>
-          
-
-          <div class="pc-ex-row">
-            
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqp9zh_2t0a1', exId:'ex_mwxqqs5v_04gqz'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqp9zh_2t0a1', 'ex_mwxqqs5v_04gqz')" onclick="handlePendingExClick('pt_mwxqp9zh_2t0a1', 'ex_mwxqqs5v_04gqz')">
-                    <div class="ex-head"><span class="ex-name">OB腳</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqp9zh_2t0a1', exId:'ex_mwxqqwc8_inyxs'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqp9zh_2t0a1', 'ex_mwxqqwc8_inyxs')" onclick="handlePendingExClick('pt_mwxqp9zh_2t0a1', 'ex_mwxqqwc8_inyxs')">
-                    <div class="ex-head"><span class="ex-name">踏級(低)</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqp9zh_2t0a1', exId:'ex_mwxqqzlv_7esoi'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqp9zh_2t0a1', 'ex_mwxqqzlv_7esoi')" onclick="handlePendingExClick('pt_mwxqp9zh_2t0a1', 'ex_mwxqqzlv_7esoi')">
-                    <div class="ex-head"><span class="ex-name">沙包</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>2lb</span></div>
-                  </div>
-                
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqp9zh_2t0a1', exId:'ex_mwxqqqu1_zefyu'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqp9zh_2t0a1', 'ex_mwxqqqu1_zefyu')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ NuStep</span></div>
-                  <div class="ex-sub"><span class="tabular">16:50</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqp9zh_2t0a1','ex_mwxqqqu1_zefyu')">重做</button></div>
-                </div>
-              
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqp9zh_2t0a1', exId:'ex_mwxqqug2_ahmq6'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqp9zh_2t0a1', 'ex_mwxqqug2_ahmq6')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ 拱橋</span></div>
-                  <div class="ex-sub"><span class="tabular">22:44</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqp9zh_2t0a1','ex_mwxqqug2_ahmq6')">重做</button></div>
-                </div>
-              
-          </div>
-        </article>
-      
-        <article class="pc-card risk-bp  ">
-          <div class="pc-card-top">
-            <div class="pc-meta-left">
-              <span class="bed-badge tabular">23<span class="sym bp">～</span></span>
-              <span class="pc-name">陳X良</span>
-              <span class="pc-tag therapist" style="background:#4f46e5;">江</span>
-              <button class="tr-assigned-pill" onclick="openTransportPickerPtId='pt_mwxqrciu_uwbg6'; renderWorkspace();">接送:欣</button>
-              <span class="pc-tag tr-mode">車</span>
-              
-              <span class="side-box" title="患側：R"><span class="side-half side-ok">左</span><span class="side-half side-bad">右</span></span>
-              <span class="pc-tag">Unaided</span>
-              
-              <span class="pc-tag">SBA</span>
-              <button class="pc-tag walk-btn " onclick="openWalkModal('pt_mwxqrciu_uwbg6')">🚶 步行</button>
-              <button class="pc-tag bp-btn" onclick="openBpModal('pt_mwxqrciu_uwbg6')">💓 血壓 (1)</button>
-            </div>
-            <div class="pc-card-actions">
-              <select class="att-select" onchange="changeAttendance('pt_mwxqrciu_uwbg6', this.value)">
-                <option value="present" selected="">今日出席</option>
-                <option value="absent">請假・檢查</option>
-                <option value="discharged">已出院</option>
-              </select>
-              <button class="mini-action-btn" onclick="openPatientEditor('pt_mwxqrciu_uwbg6')">✏️ 編輯</button>
-            </div>
-          </div>
-
-          <div class="pc-note-banner"><span>📌 BP高於195不帶</span><span>📺 大電視顯示中</span></div>
-          
-
-          <div class="pc-ex-row">
-            
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqrciu_uwbg6', exId:'ex_mwxqs789_fuaxp'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqrciu_uwbg6', 'ex_mwxqs789_fuaxp')" onclick="handlePendingExClick('pt_mwxqrciu_uwbg6', 'ex_mwxqs789_fuaxp')">
-                    <div class="ex-head"><span class="ex-name">吊住行</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>加障</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqrciu_uwbg6', exId:'ex_mwxqsvus_weuyw'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqrciu_uwbg6', 'ex_mwxqsvus_weuyw')" onclick="handlePendingExClick('pt_mwxqrciu_uwbg6', 'ex_mwxqsvus_weuyw')">
-                    <div class="ex-head"><span class="ex-name">藍平衡</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqrciu_uwbg6', exId:'ex_mwxqswph_w2so6'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqrciu_uwbg6', 'ex_mwxqswph_w2so6')" onclick="handlePendingExClick('pt_mwxqrciu_uwbg6', 'ex_mwxqswph_w2so6')">
-                    <div class="ex-head"><span class="ex-name">OB手</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqrciu_uwbg6', exId:'ex_mwxqslvk_y5sx0'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqrciu_uwbg6', 'ex_mwxqslvk_y5sx0')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ Leg press</span></div>
-                  <div class="ex-sub"><span class="tabular">07:18</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqrciu_uwbg6','ex_mwxqslvk_y5sx0')">重做</button></div>
-                </div>
-              
-          </div>
-        </article>
-      
-        <article class="pc-card risk-fall  ">
-          <div class="pc-card-top">
-            <div class="pc-meta-left">
-              <span class="bed-badge tabular">30<span class="sym fall">▲</span></span>
-              <span class="pc-name">余X東</span>
-              <span class="pc-tag therapist" style="background:#4f46e5;">江</span>
-              <button class="tr-assigned-pill" onclick="openTransportPickerPtId='pt_mwxr11gg_ns0a5'; renderWorkspace();">接送:凌</button>
-              <span class="pc-tag tr-mode">車</span>
-              
-              <span class="side-box" title="患側：L"><span class="side-half side-bad">左</span><span class="side-half side-ok">右</span></span>
-              <span class="pc-tag">Rollator</span>
-              
-              <span class="pc-tag">2A</span>
-              <button class="pc-tag walk-btn " onclick="openWalkModal('pt_mwxr11gg_ns0a5')">🚶 步行</button>
-              <button class="pc-tag bp-btn" onclick="openBpModal('pt_mwxr11gg_ns0a5')">💓 血壓</button>
-            </div>
-            <div class="pc-card-actions">
-              <select class="att-select" onchange="changeAttendance('pt_mwxr11gg_ns0a5', this.value)">
-                <option value="present" selected="">今日出席</option>
-                <option value="absent">請假・檢查</option>
-                <option value="discharged">已出院</option>
-              </select>
-              <button class="mini-action-btn" onclick="openPatientEditor('pt_mwxr11gg_ns0a5')">✏️ 編輯</button>
-            </div>
-          </div>
-
-          
-          
-
-          <div class="pc-ex-row">
-            
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxr11gg_ns0a5', exId:'ex_mwxr1xj0_y6rbq'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxr11gg_ns0a5', 'ex_mwxr1xj0_y6rbq')" onclick="handlePendingExClick('pt_mwxr11gg_ns0a5', 'ex_mwxr1xj0_y6rbq')">
-                    <div class="ex-head"><span class="ex-name">OB腳</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxr11gg_ns0a5', exId:'ex_mwxr1zlk_8te3y'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxr11gg_ns0a5', 'ex_mwxr1zlk_8te3y')" onclick="handlePendingExClick('pt_mwxr11gg_ns0a5', 'ex_mwxr1zlk_8te3y')">
-                    <div class="ex-head"><span class="ex-name">對鏡練(企)</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxr11gg_ns0a5', exId:'ex_mwxr1uvb_or8a4'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxr11gg_ns0a5', 'ex_mwxr1uvb_or8a4')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ 震震機</span></div>
-                  <div class="ex-sub"><span class="tabular">17:07</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxr11gg_ns0a5','ex_mwxr1uvb_or8a4')">重做</button></div>
-                </div>
-              
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxr11gg_ns0a5', exId:'ex_mwxr2gv4_v3mie'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxr11gg_ns0a5', 'ex_mwxr2gv4_v3mie')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ 執粒粒</span></div>
-                  <div class="ex-sub"><span class="tabular">22:22</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxr11gg_ns0a5','ex_mwxr2gv4_v3mie')">重做</button></div>
-                </div>
-              
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxr11gg_ns0a5', exId:'ex_mwxr2rw3_sw4ne'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxr11gg_ns0a5', 'ex_mwxr2rw3_sw4ne')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ NuStep</span></div>
-                  <div class="ex-sub"><span class="tabular">00:02</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxr11gg_ns0a5','ex_mwxr2rw3_sw4ne')">重做</button></div>
-                </div>
-              
-          </div>
-        </article>
-      
-        
-        
-          <div class="band-header"><span>② 運動計時中</span><span class="band-count active">3 位</span></div>
-          
-        <article class="pc-card risk-fall  ">
-          <div class="pc-card-top">
-            <div class="pc-meta-left">
-              <span class="bed-badge tabular">26<span class="sym fall">▲</span><span class="sym pm" title="心臟起搏器">♥</span></span>
-              <span class="pc-name">阮X光</span>
-              <span class="pc-tag therapist" style="background:#0f766e;">馬</span>
-              <button class="tr-assigned-pill" onclick="openTransportPickerPtId='pt_mwxqxcp8_qbitb'; renderWorkspace();">接送:Carmen</button>
-              <span class="pc-tag tr-mode">車</span>
-              <span class="pc-tag tr-extra">雙人</span>
-              <span class="side-box" title="患側：R"><span class="side-half side-ok">左</span><span class="side-half side-bad">右</span></span>
-              <span class="pc-tag">Quad</span>
-              
-              <span class="pc-tag">2A</span>
-              <button class="pc-tag walk-btn " onclick="openWalkModal('pt_mwxqxcp8_qbitb')">🚶 步行</button>
-              <button class="pc-tag bp-btn" onclick="openBpModal('pt_mwxqxcp8_qbitb')">💓 血壓</button>
-            </div>
-            <div class="pc-card-actions">
-              <select class="att-select" onchange="changeAttendance('pt_mwxqxcp8_qbitb', this.value)">
-                <option value="present" selected="">今日出席</option>
-                <option value="absent">請假・檢查</option>
-                <option value="discharged">已出院</option>
-              </select>
-              <button class="mini-action-btn" onclick="openPatientEditor('pt_mwxqxcp8_qbitb')">✏️ 編輯</button>
-            </div>
-          </div>
-
-          <div class="pc-note-banner"><span>📌 Pusher</span><span>📺 大電視顯示中</span></div>
-          
-
-          <div class="pc-ex-row">
-            
-                  <div class="pc-ex status-running stage-critical" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqxcp8_qbitb', exId:'ex_mwxqypgr_0r8bv'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqxcp8_qbitb', 'ex_mwxqypgr_0r8bv')">
-                    <div class="ex-head"><span class="ex-name">震震機</span></div>
-                    <div class="ex-head"><span class="pc-timer-text tabular" data-timer-ex="ex_mwxqypgr_0r8bv">+463:56</span><span style="font-size:11px; font-weight:800;">計時中</span></div>
-                    <div class="prog-track"><div class="prog-fill" data-prog-ex="ex_mwxqypgr_0r8bv" style="width:100%; background:#fff;"></div></div>
-                    
-                    <div class="ex-btn-row">
-                      <button class="ex-ctrl pause" onclick="togglePause('pt_mwxqxcp8_qbitb','ex_mwxqypgr_0r8bv')">⏸</button>
-                      <button class="ex-ctrl done" onclick="openFinishModal('pt_mwxqxcp8_qbitb','ex_mwxqypgr_0r8bv','completed')">✓ 完成</button>
-                      <button class="ex-ctrl early" onclick="openFinishModal('pt_mwxqxcp8_qbitb','ex_mwxqypgr_0r8bv','early_stopped')">⏹ 提早</button>
-                    </div>
-                  </div>
-                
-                  <div class="pc-ex status-pending must-do" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqxcp8_qbitb', exId:'ex_mwxr3zzd_0fi2w'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqxcp8_qbitb', 'ex_mwxr3zzd_0fi2w')" onclick="handlePendingExClick('pt_mwxqxcp8_qbitb', 'ex_mwxr3zzd_0fi2w')">
-                    <div class="ex-head"><span class="ex-name"><span class="star-mark">★</span>Lokomat</span><span style="font-size:11px; font-weight:800; color:#64748b;">30m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqxcp8_qbitb', exId:'ex_mwxqyr8m_p4mp9'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqxcp8_qbitb', 'ex_mwxqyr8m_p4mp9')" onclick="handlePendingExClick('pt_mwxqxcp8_qbitb', 'ex_mwxqyr8m_p4mp9')">
-                    <div class="ex-head"><span class="ex-name">OB腳</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>右</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqxcp8_qbitb', exId:'ex_mwxqyv2w_tpn86'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqxcp8_qbitb', 'ex_mwxqyv2w_tpn86')" onclick="handlePendingExClick('pt_mwxqxcp8_qbitb', 'ex_mwxqyv2w_tpn86')">
-                    <div class="ex-head"><span class="ex-name">對鏡練(企)</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqxcp8_qbitb', exId:'ex_mwxqyngj_9xk09'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqxcp8_qbitb', 'ex_mwxqyngj_9xk09')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ NuStep</span></div>
-                  <div class="ex-sub"><span class="tabular">17:57</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqxcp8_qbitb','ex_mwxqyngj_9xk09')">重做</button></div>
-                </div>
-              
-          </div>
-        </article>
-      
-        <article class="pc-card risk-none  ">
-          <div class="pc-card-top">
-            <div class="pc-meta-left">
-              <span class="bed-badge tabular">16</span>
-              <span class="pc-name">陳X興</span>
-              <span class="pc-tag therapist" style="background:#4f46e5;">江</span>
-              <button class="tr-assigned-pill" onclick="openTransportPickerPtId='pt_mwxpqja2_f5bcn'; renderWorkspace();">接送:Carmen</button>
-              <span class="pc-tag tr-mode">車</span>
-              
-              <span class="side-box" title="患側：R"><span class="side-half side-ok">左</span><span class="side-half side-bad">右</span></span>
-              <span class="pc-tag">Quad</span>
-              <span class="pc-tag aid-extra">+Gaiter</span><span class="pc-tag aid-extra">+綁腳</span>
-              <span class="pc-tag">2A</span>
-              <button class="pc-tag walk-btn " onclick="openWalkModal('pt_mwxpqja2_f5bcn')">🚶 步行</button>
-              <button class="pc-tag bp-btn" onclick="openBpModal('pt_mwxpqja2_f5bcn')">💓 血壓</button>
-            </div>
-            <div class="pc-card-actions">
-              <select class="att-select" onchange="changeAttendance('pt_mwxpqja2_f5bcn', this.value)">
-                <option value="present" selected="">今日出席</option>
-                <option value="absent">請假・檢查</option>
-                <option value="discharged">已出院</option>
-              </select>
-              <button class="mini-action-btn" onclick="openPatientEditor('pt_mwxpqja2_f5bcn')">✏️ 編輯</button>
-            </div>
-          </div>
-
-          
-          
-
-          <div class="pc-ex-row">
-            
-                  <div class="pc-ex status-running stage-critical" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxpqja2_f5bcn', exId:'ex_mwxpw8c3_06sfo'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxpqja2_f5bcn', 'ex_mwxpw8c3_06sfo')">
-                    <div class="ex-head"><span class="ex-name">NuStep</span></div>
-                    <div class="ex-head"><span class="pc-timer-text tabular" data-timer-ex="ex_mwxpw8c3_06sfo">+378:51</span><span style="font-size:11px; font-weight:800;">計時中</span></div>
-                    <div class="prog-track"><div class="prog-fill" data-prog-ex="ex_mwxpw8c3_06sfo" style="width:100%; background:#fff;"></div></div>
-                    
-                    <div class="ex-btn-row">
-                      <button class="ex-ctrl pause" onclick="togglePause('pt_mwxpqja2_f5bcn','ex_mwxpw8c3_06sfo')">⏸</button>
-                      <button class="ex-ctrl done" onclick="openFinishModal('pt_mwxpqja2_f5bcn','ex_mwxpw8c3_06sfo','completed')">✓ 完成</button>
-                      <button class="ex-ctrl early" onclick="openFinishModal('pt_mwxpqja2_f5bcn','ex_mwxpw8c3_06sfo','early_stopped')">⏹ 提早</button>
-                    </div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxpqja2_f5bcn', exId:'ex_mwxpwd33_pnshk'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxpqja2_f5bcn', 'ex_mwxpwd33_pnshk')" onclick="handlePendingExClick('pt_mwxpqja2_f5bcn', 'ex_mwxpwd33_pnshk')">
-                    <div class="ex-head"><span class="ex-name">手單車</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxpqja2_f5bcn', exId:'ex_mwxpw7oe_ndutj'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxpqja2_f5bcn', 'ex_mwxpw7oe_ndutj')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ 拱橋</span></div>
-                  <div class="ex-sub"><span class="tabular">15:17</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxpqja2_f5bcn','ex_mwxpw7oe_ndutj')">重做</button></div>
-                </div>
-              
-                <div class="pc-ex status-early_stopped" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxpqja2_f5bcn', exId:'ex_mwxpwb4f_hc3w5'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxpqja2_f5bcn', 'ex_mwxpwb4f_hc3w5')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:none;">⚠ 震震機</span></div>
-                  <div class="ex-sub"><span class="tabular">170:10</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxpqja2_f5bcn','ex_mwxpwb4f_hc3w5')">重做</button></div>
-                </div>
-              
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxpqja2_f5bcn', exId:'ex_mx495n3a_qdjt5'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxpqja2_f5bcn', 'ex_mx495n3a_qdjt5')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ OB腳</span></div>
-                  <div class="ex-sub"><span class="tabular">15:51</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxpqja2_f5bcn','ex_mx495n3a_qdjt5')">重做</button></div>
-                </div>
-              
-          </div>
-        </article>
-      
-        <article class="pc-card risk-bp  ">
-          <div class="pc-card-top">
-            <div class="pc-meta-left">
-              <span class="bed-badge tabular">25<span class="sym bp">～</span><span class="sym pm" title="心臟起搏器">♥</span></span>
-              <span class="pc-name">盧X</span>
-              <span class="pc-tag therapist" style="background:#4f46e5;">江</span>
-              <button class="tr-assigned-pill" onclick="openTransportPickerPtId='pt_mwxqvxz3_pvwt8'; renderWorkspace();">接送:妹</button>
-              <span class="pc-tag tr-mode">車</span>
-              
-              <span class="side-box" title="患側：L"><span class="side-half side-bad">左</span><span class="side-half side-ok">右</span></span>
-              <span class="pc-tag">Rollator</span>
-              
-              <span class="pc-tag">1A</span>
-              <button class="pc-tag walk-btn " onclick="openWalkModal('pt_mwxqvxz3_pvwt8')">🚶 步行</button>
-              <button class="pc-tag bp-btn" onclick="openBpModal('pt_mwxqvxz3_pvwt8')">💓 血壓</button>
-            </div>
-            <div class="pc-card-actions">
-              <select class="att-select" onchange="changeAttendance('pt_mwxqvxz3_pvwt8', this.value)">
-                <option value="present" selected="">今日出席</option>
-                <option value="absent">請假・檢查</option>
-                <option value="discharged">已出院</option>
-              </select>
-              <button class="mini-action-btn" onclick="openPatientEditor('pt_mwxqvxz3_pvwt8')">✏️ 編輯</button>
-            </div>
-          </div>
-
-          
-          
-
-          <div class="pc-ex-row">
-            
-                  <div class="pc-ex status-paused stage-critical" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqvxz3_pvwt8', exId:'ex_mx4baqm1_wq9eq'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqvxz3_pvwt8', 'ex_mx4baqm1_wq9eq')">
-                    <div class="ex-head"><span class="ex-name">NuStep</span></div>
-                    <div class="ex-head"><span class="pc-timer-text tabular" data-timer-ex="ex_mx4baqm1_wq9eq">+101:29</span><span style="font-size:11px; font-weight:800;">暫停</span></div>
-                    <div class="prog-track"><div class="prog-fill" data-prog-ex="ex_mx4baqm1_wq9eq" style="width:100%; background:#fff;"></div></div>
-                    
-                    <div class="ex-btn-row">
-                      <button class="ex-ctrl pause" onclick="togglePause('pt_mwxqvxz3_pvwt8','ex_mx4baqm1_wq9eq')">▶</button>
-                      <button class="ex-ctrl done" onclick="openFinishModal('pt_mwxqvxz3_pvwt8','ex_mx4baqm1_wq9eq','completed')">✓ 完成</button>
-                      <button class="ex-ctrl early" onclick="openFinishModal('pt_mwxqvxz3_pvwt8','ex_mx4baqm1_wq9eq','early_stopped')">⏹ 提早</button>
-                    </div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqvxz3_pvwt8', exId:'ex_mwxqwo18_xdetl'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqvxz3_pvwt8', 'ex_mwxqwo18_xdetl')" onclick="handlePendingExClick('pt_mwxqvxz3_pvwt8', 'ex_mwxqwo18_xdetl')">
-                    <div class="ex-head"><span class="ex-name">對鏡練(企)</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>前後踏</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqvxz3_pvwt8', exId:'ex_mwxqx2wa_bsv1r'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqvxz3_pvwt8', 'ex_mwxqx2wa_bsv1r')" onclick="handlePendingExClick('pt_mwxqvxz3_pvwt8', 'ex_mwxqx2wa_bsv1r')">
-                    <div class="ex-head"><span class="ex-name">藍平衡</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqvxz3_pvwt8', exId:'ex_mwxqx4mx_9wp6q'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqvxz3_pvwt8', 'ex_mwxqx4mx_9wp6q')" onclick="handlePendingExClick('pt_mwxqvxz3_pvwt8', 'ex_mwxqx4mx_9wp6q')">
-                    <div class="ex-head"><span class="ex-name">踏級(低)</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqvxz3_pvwt8', exId:'ex_mwxqwkxr_rjli6'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqvxz3_pvwt8', 'ex_mwxqwkxr_rjli6')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ 震震機</span></div>
-                  <div class="ex-sub"><span class="tabular">23:45</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqvxz3_pvwt8','ex_mwxqwkxr_rjli6')">重做</button></div>
-                </div>
-              
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqvxz3_pvwt8', exId:'ex_mwxqwzbi_gtge5'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqvxz3_pvwt8', 'ex_mwxqwzbi_gtge5')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ 吊住行</span></div>
-                  <div class="ex-sub"><span class="tabular">17:36</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqvxz3_pvwt8','ex_mwxqwzbi_gtge5')">重做</button></div>
-                </div>
-              
-          </div>
-        </article>
-      
-        
-        
-          <div class="band-header"><span>③ 今日運動全部完成</span><span class="band-count done">1 位</span></div>
-          
-        <article class="pc-card risk-none is-all-done ">
-          <div class="pc-card-top">
-            <div class="pc-meta-left">
-              <span class="bed-badge tabular">29</span>
-              <span class="pc-name">甘X良</span>
-              <span class="pc-tag therapist" style="background:#0f766e;">馬</span>
-              <button class="tr-assigned-pill" onclick="openTransportPickerPtId='pt_mwxqzi1g_8y5c1'; renderWorkspace();">接送:Happy</button>
-              <span class="pc-tag tr-mode">車</span>
-              <span class="pc-tag tr-extra">雙人</span>
-              <span class="side-box" title="患側：R"><span class="side-half side-ok">左</span><span class="side-half side-bad">右</span></span>
-              <span class="pc-tag">Quad</span>
-              <span class="pc-tag aid-extra">+Gaiter</span><span class="pc-tag aid-extra">+綁腳</span>
-              <span class="pc-tag">2A</span>
-              <button class="pc-tag walk-btn " onclick="openWalkModal('pt_mwxqzi1g_8y5c1')">🚶 步行</button>
-              <button class="pc-tag bp-btn" onclick="openBpModal('pt_mwxqzi1g_8y5c1')">💓 血壓</button>
-            </div>
-            <div class="pc-card-actions">
-              <select class="att-select" onchange="changeAttendance('pt_mwxqzi1g_8y5c1', this.value)">
-                <option value="present" selected="">今日出席</option>
-                <option value="absent">請假・檢查</option>
-                <option value="discharged">已出院</option>
-              </select>
-              <button class="mini-action-btn" onclick="openPatientEditor('pt_mwxqzi1g_8y5c1')">✏️ 編輯</button>
-            </div>
-          </div>
-
-          
-          
-
-          <div class="pc-ex-row">
-            
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqzi1g_8y5c1', exId:'ex_mwxr08db_xknp5'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqzi1g_8y5c1', 'ex_mwxr08db_xknp5')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ NuStep</span></div>
-                  <div class="ex-sub"><span class="tabular">116:55</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqzi1g_8y5c1','ex_mwxr08db_xknp5')">重做</button></div>
-                </div>
-              
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqzi1g_8y5c1', exId:'ex_mwxr09dy_12mh7'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqzi1g_8y5c1', 'ex_mwxr09dy_12mh7')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ 震震機</span></div>
-                  <div class="ex-sub"><span class="tabular">00:02</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqzi1g_8y5c1','ex_mwxr09dy_12mh7')">重做</button></div>
-                </div>
-              
-                <div class="pc-ex status-completed" draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqzi1g_8y5c1', exId:'ex_mwxr45e0_7i5d1'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqzi1g_8y5c1', 'ex_mwxr45e0_7i5d1')">
-                  <div class="ex-head"><span class="ex-name" style="text-decoration:line-through;">✓ Lokomat</span></div>
-                  <div class="ex-sub"><span class="tabular">41:20</span><button style="color:var(--primary); font-weight:800;" onclick="resetExercise('pt_mwxqzi1g_8y5c1','ex_mwxr45e0_7i5d1')">重做</button></div>
-                </div>
-              
-          </div>
-        </article>
-      
-        
-        
-          <div class="band-header"><span>⏸ 請假・檢查／出院</span><span class="band-count inactive">1 位</span></div>
-          
-        <article class="pc-card risk-fall  is-inactive">
-          <div class="pc-card-top">
-            <div class="pc-meta-left">
-              <span class="bed-badge tabular">24<span class="sym fall">▲</span></span>
-              <span class="pc-name">黎X基</span>
-              <span class="pc-tag therapist" style="background:#0f766e;">馬</span>
-              <button class="tr-assign-btn" onclick="openTransportPickerPtId='pt_mwxqt0xi_fq83t'; renderWorkspace();">＋接送</button>
-              <span class="pc-tag tr-mode">車</span>
-              <span class="pc-tag tr-extra">雙人</span>
-              <span class="side-box" title="患側：L"><span class="side-half side-bad">左</span><span class="side-half side-ok">右</span></span>
-              <span class="pc-tag">Unaided</span>
-              
-              <span class="pc-tag">2A</span>
-              <button class="pc-tag walk-btn " onclick="openWalkModal('pt_mwxqt0xi_fq83t')">🚶 步行</button>
-              <button class="pc-tag bp-btn" onclick="openBpModal('pt_mwxqt0xi_fq83t')">💓 血壓</button>
-            </div>
-            <div class="pc-card-actions">
-              <select class="att-select" onchange="changeAttendance('pt_mwxqt0xi_fq83t', this.value)">
-                <option value="present">今日出席</option>
-                <option value="absent">請假・檢查</option>
-                <option value="discharged" selected="">已出院</option>
-              </select>
-              <button class="mini-action-btn" onclick="openPatientEditor('pt_mwxqt0xi_fq83t')">✏️ 編輯</button>
-            </div>
-          </div>
-
-          <div class="pc-note-banner"><span>📌 坐低控制差，聽力不佳</span><span>📺 大電視顯示中</span></div>
-          
-
-          <div class="pc-ex-row">
-            
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqt0xi_fq83t', exId:'ex_mwxqu0xc_l149k'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqt0xi_fq83t', 'ex_mwxqu0xc_l149k')" onclick="handlePendingExClick('pt_mwxqt0xi_fq83t', 'ex_mwxqu0xc_l149k')">
-                    <div class="ex-head"><span class="ex-name">NuStep</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqt0xi_fq83t', exId:'ex_mwxqu4ip_e0kfr'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqt0xi_fq83t', 'ex_mwxqu4ip_e0kfr')" onclick="handlePendingExClick('pt_mwxqt0xi_fq83t', 'ex_mwxqu4ip_e0kfr')">
-                    <div class="ex-head"><span class="ex-name">OB腳</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>左</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqt0xi_fq83t', exId:'ex_mwxquejl_qe0iq'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqt0xi_fq83t', 'ex_mwxquejl_qe0iq')" onclick="handlePendingExClick('pt_mwxqt0xi_fq83t', 'ex_mwxquejl_qe0iq')">
-                    <div class="ex-head"><span class="ex-name">對鏡練(企)</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqt0xi_fq83t', exId:'ex_mwxquhk4_bwn32'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqt0xi_fq83t', 'ex_mwxquhk4_bwn32')" onclick="handlePendingExClick('pt_mwxqt0xi_fq83t', 'ex_mwxquhk4_bwn32')">
-                    <div class="ex-head"><span class="ex-name">拱橋</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqt0xi_fq83t', exId:'ex_mwxqul3v_tqxvg'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqt0xi_fq83t', 'ex_mwxqul3v_tqxvg')" onclick="handlePendingExClick('pt_mwxqt0xi_fq83t', 'ex_mwxqul3v_tqxvg')">
-                    <div class="ex-head"><span class="ex-name">治療師拉筋</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqt0xi_fq83t', exId:'ex_mwxquokb_zulry'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqt0xi_fq83t', 'ex_mwxquokb_zulry')" onclick="handlePendingExClick('pt_mwxqt0xi_fq83t', 'ex_mwxquokb_zulry')">
-                    <div class="ex-head"><span class="ex-name">Sling腳</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>左 側及向前</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqt0xi_fq83t', exId:'ex_mwxqvfog_gfhwi'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqt0xi_fq83t', 'ex_mwxqvfog_gfhwi')" onclick="handlePendingExClick('pt_mwxqt0xi_fq83t', 'ex_mwxqvfog_gfhwi')">
-                    <div class="ex-head"><span class="ex-name">對鏡練(坐)</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>向右推波</span></div>
-                  </div>
-                
-                  <div class="pc-ex status-pending " draggable="true" ondragstart="dragPcExInfo={ptId:'pt_mwxqt0xi_fq83t', exId:'ex_mx2mpwr0_l9988'}" ondragover="event.preventDefault()" ondrop="event.stopPropagation(); dropPcExOrder('pt_mwxqt0xi_fq83t', 'ex_mx2mpwr0_l9988')" onclick="handlePendingExClick('pt_mwxqt0xi_fq83t', 'ex_mx2mpwr0_l9988')">
-                    <div class="ex-head"><span class="ex-name">review</span><span style="font-size:11px; font-weight:800; color:#64748b;">15m</span></div>
-                    <div class="ex-sub"><span>點一下開始</span></div>
-                  </div>
-                
-          </div>
-        </article>
-      
-        
-      
-          </section>
-          <section class="split-pane split-pane-tv">
-            <div class="pane-banner">
-              <span>📺 大電視預覽 (每頁 5 人)</span>
-              <span style="color:#38bdf8;">實時看板</span>
-            </div>
-            
-        <div class="tv-board" style="
-        --tv-font-scale:1.4;
-        --tv-bed:72px;
-        --tv-sym:33px;
-        --tv-name:48px;
-        --tv-mob:28px;
-        --tv-therapist:34px;
-        --tv-note:22px;
-        --tv-timer:54px;
-        --tv-staff:24px;
-        --tv-grid-cols:240px 170px 234px 1fr;
-        --tv-col-bed:240px;
-        --tv-col-name:170px;
-        --tv-col-mob:234px;
-      ">
-          <div class="tv-header">
-            <div class="tv-head-left">
-              <span class="tv-board-title">運動室實時看板 · C3 第3節 [PM男]</span>
-              
-        <div class="tv-page-nav">
-          <button class="tv-nav-btn" onclick="stepTvPage(-1)">◀</button>
-          <span class="tv-page-badge tabular">第 1/3 頁</span>
-          <button class="tv-nav-btn" onclick="stepTvPage(1)">▶</button>
-        </div>
-      
-              <div class="tv-kpi-inline tabular">
-                <span class="tv-kpi-chip">等待 7</span>
-                <span class="tv-kpi-chip running">計時 3</span>
-                <span class="tv-kpi-chip">完成 1</span>
-              </div>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
-              <div class="tv-ctrl-bar">
-                <button type="button" class="tv-ctrl-btn active" onclick="toggleTvPriorityMode()">
-                  📌 未做優先
-                </button>
-                <span>字體</span>
-                <button type="button" class="tv-ctrl-btn" onclick="adjustTvFontScale(-0.05)">A-</button>
-                <span class="tabular" style="min-width:36px; text-align:center;">140%</span>
-                <button type="button" class="tv-ctrl-btn" onclick="adjustTvFontScale(0.05)">A+</button>
-                <span>過頁</span>
-                <select class="tv-ctrl-select tabular" onchange="setTvPageSpeed(this.value)">
-                  <option value="0.5">0.5s</option><option value="1.0">1.0s</option><option value="1.5">1.5s</option><option value="2.0">2.0s</option><option value="2.5" selected="">2.5s</option><option value="3.0">3.0s</option><option value="3.5">3.5s</option><option value="4.0">4.0s</option><option value="4.5">4.5s</option><option value="5.0">5.0s</option>
-                </select>
-              </div>
-              <div class="tv-clock tabular">00:19:52</div>
-            </div>
-          </div>
-          <div class="tv-rows">
-        <div class="tv-row risk-none  is-pinned">
-          <div class="tv-col tv-col-bed tabular">
-            <span class="tv-therapist-corner" style="background:#4f46e5;">江</span>
-            <span class="tv-bed-num">16</span>
-            
-          </div>
-          <div class="tv-col tv-col-name">
-            <span>陳X興</span>
-          </div>
-          <div class="tv-col tv-col-mob">
-            <div class="tv-mob-top">
-              <span class="side-box" title="患側：R"><span class="side-half side-ok">左</span><span class="side-half side-bad">右</span></span>
-              <span class="tv-mob-aid">Quad</span>
-            </div>
-            <div class="tv-mob-bottom">
-              <span class="tv-mob-assist">2A</span>
-              <span class="tv-walk-badge ">步行</span>
-            </div>
-          </div>
-          <div class="tv-col tv-col-ex">
-            <div class="tv-ex status-running stage-critical" style="--row-ex-active-font:14px;">
-              <div class="tv-ex-active-row">
-                <span class="tv-ex-name-active">NuStep</span>
-                <span class="tv-ex-timer tabular" data-timer-ex="ex_mwxpw8c3_06sfo">+378:51</span>
-                
-              </div>
-              <div class="tv-prog-track"><div class="tv-prog-fill" data-prog-ex="ex_mwxpw8c3_06sfo" style="width:100%; background:#ffffff;"></div></div>
-            </div>
-          
-            <div class="tv-ex status-pending " style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending">手單車</span>
-            </div>
-          
-          <div class="tv-ex status-completed" style="--row-ex-font:14px;">
-            <span class="tv-ex-name-pending" style="text-decoration:line-through;">✓拱橋</span>
-          </div>
-        
-          <div class="tv-ex status-early_stopped" style="--row-ex-font:14px;">
-            <span class="tv-ex-name-pending" style="text-decoration:none;">✓震震機</span>
-          </div>
-        
-          <div class="tv-ex status-completed" style="--row-ex-font:14px;">
-            <span class="tv-ex-name-pending" style="text-decoration:line-through;">✓OB腳</span>
-          </div>
-        </div>
-          
-        </div>
-      
-        <div class="tv-row risk-bp  is-pinned">
-          <div class="tv-col tv-col-bed tabular">
-            <span class="tv-therapist-corner" style="background:#4f46e5;">江</span>
-            <span class="tv-bed-num">25</span>
-            <span class="sym bp">～</span><span class="sym pm" title="心臟起搏器">♥</span>
-          </div>
-          <div class="tv-col tv-col-name">
-            <span>盧X</span>
-          </div>
-          <div class="tv-col tv-col-mob">
-            <div class="tv-mob-top">
-              <span class="side-box" title="患側：L"><span class="side-half side-bad">左</span><span class="side-half side-ok">右</span></span>
-              <span class="tv-mob-aid">Rollator</span>
-            </div>
-            <div class="tv-mob-bottom">
-              <span class="tv-mob-assist">1A</span>
-              <span class="tv-walk-badge ">步行</span>
-            </div>
-          </div>
-          <div class="tv-col tv-col-ex">
-            <div class="tv-ex status-paused stage-critical" style="--row-ex-active-font:14px;">
-              <div class="tv-ex-active-row">
-                <span class="tv-ex-name-active">NuStep</span>
-                <span class="tv-ex-timer tabular" data-timer-ex="ex_mx4baqm1_wq9eq">+101:29</span>
-                
-              </div>
-              <div class="tv-prog-track"><div class="tv-prog-fill" data-prog-ex="ex_mx4baqm1_wq9eq" style="width:100%; background:#ffffff;"></div></div>
-            </div>
-          
-            <div class="tv-ex status-pending " style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending">對鏡練(企)<span style="font-size:0.74em; font-weight:900; padding:1px 6px; border-radius:5px; margin-left:4px; background:#e0f2fe; color:#0369a1;">前後踏</span></span>
-            </div>
-          
-            <div class="tv-ex status-pending " style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending">藍平衡</span>
-            </div>
-          
-            <div class="tv-ex status-pending " style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending">踏級(低)</span>
-            </div>
-          
-          <div class="tv-ex status-completed" style="--row-ex-font:14px;">
-            <span class="tv-ex-name-pending" style="text-decoration:line-through;">✓震震機</span>
-          </div>
-        
-          <div class="tv-ex status-completed" style="--row-ex-font:14px;">
-            <span class="tv-ex-name-pending" style="text-decoration:line-through;">✓吊住行</span>
-          </div>
-        </div>
-          
-        </div>
-      
-        <div class="tv-row risk-fall  is-pinned">
-          <div class="tv-col tv-col-bed tabular">
-            <span class="tv-therapist-corner" style="background:#0f766e;">馬</span>
-            <span class="tv-bed-num">26</span>
-            <span class="sym fall">▲</span><span class="sym pm" title="心臟起搏器">♥</span>
-          </div>
-          <div class="tv-col tv-col-name">
-            <span>阮X光</span>
-          </div>
-          <div class="tv-col tv-col-mob">
-            <div class="tv-mob-top">
-              <span class="side-box" title="患側：R"><span class="side-half side-ok">左</span><span class="side-half side-bad">右</span></span>
-              <span class="tv-mob-aid">Quad</span>
-            </div>
-            <div class="tv-mob-bottom">
-              <span class="tv-mob-assist">2A</span>
-              <span class="tv-walk-badge ">步行</span>
-            </div>
-          </div>
-          <div class="tv-col tv-col-ex">
-            <div class="tv-ex status-running stage-critical" style="--row-ex-active-font:14px;">
-              <div class="tv-ex-active-row">
-                <span class="tv-ex-name-active">震震機</span>
-                <span class="tv-ex-timer tabular" data-timer-ex="ex_mwxqypgr_0r8bv">+463:56</span>
-                
-              </div>
-              <div class="tv-prog-track"><div class="tv-prog-fill" data-prog-ex="ex_mwxqypgr_0r8bv" style="width:100%; background:#ffffff;"></div></div>
-            </div>
-          
-            <div class="tv-ex status-pending must-do" style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending"><span style="color:#d97706;">★</span>Lokomat</span>
-            </div>
-          
-            <div class="tv-ex status-pending " style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending">OB腳<span style="font-size:0.74em; font-weight:900; padding:1px 6px; border-radius:5px; margin-left:4px; background:#e0f2fe; color:#0369a1;">右</span></span>
-            </div>
-          
-            <div class="tv-ex status-pending " style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending">對鏡練(企)</span>
-            </div>
-          
-          <div class="tv-ex status-completed" style="--row-ex-font:14px;">
-            <span class="tv-ex-name-pending" style="text-decoration:line-through;">✓NuStep</span>
-          </div>
-        </div>
-          <div class="tv-row-footer-note">📌 Pusher</div>
-        </div>
-      
-        <div class="tv-row risk-fall  ">
-          <div class="tv-col tv-col-bed tabular">
-            <span class="tv-therapist-corner" style="background:#0f766e;">馬</span>
-            <span class="tv-bed-num">18</span>
-            <span class="sym fall">▲</span>
-          </div>
-          <div class="tv-col tv-col-name">
-            <span>周X綸</span>
-          </div>
-          <div class="tv-col tv-col-mob">
-            <div class="tv-mob-top">
-              <span class="side-box" title="患側：Bi"><span class="side-half side-bad">左</span><span class="side-half side-bad">右</span></span>
-              <span class="tv-mob-aid">Rollator</span>
-            </div>
-            <div class="tv-mob-bottom">
-              <span class="tv-mob-assist">2A</span>
-              <span class="tv-walk-badge ">步行</span>
-            </div>
-          </div>
-          <div class="tv-col tv-col-ex">
-            <div class="tv-ex status-pending " style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending">OB腳</span>
-            </div>
-          
-            <div class="tv-ex status-pending " style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending">腳單車</span>
-            </div>
-          
-          <div class="tv-ex status-completed" style="--row-ex-font:14px;">
-            <span class="tv-ex-name-pending" style="text-decoration:line-through;">✓NuStep</span>
-          </div>
-        
-          <div class="tv-ex status-early_stopped" style="--row-ex-font:14px;">
-            <span class="tv-ex-name-pending" style="text-decoration:none;">✓企枱</span>
-          </div>
-        
-          <div class="tv-ex status-completed" style="--row-ex-font:14px;">
-            <span class="tv-ex-name-pending" style="text-decoration:line-through;">✓手單車</span>
-          </div>
-        </div>
-          
-        </div>
-      
-        <div class="tv-row risk-fall  ">
-          <div class="tv-col tv-col-bed tabular">
-            <span class="tv-therapist-corner" style="background:#4f46e5;">江</span>
-            <span class="tv-bed-num">19</span>
-            <span class="sym fall">▲</span>
-          </div>
-          <div class="tv-col tv-col-name">
-            <span>吳X權</span>
-          </div>
-          <div class="tv-col tv-col-mob">
-            <div class="tv-mob-top">
-              <span class="side-box" title="患側：Bi"><span class="side-half side-bad">左</span><span class="side-half side-bad">右</span></span>
-              <span class="tv-mob-aid">Unaided</span>
-            </div>
-            <div class="tv-mob-bottom">
-              <span class="tv-mob-assist">2A</span>
-              <span class="tv-walk-badge ">步行</span>
-            </div>
-          </div>
-          <div class="tv-col tv-col-ex">
-            <div class="tv-ex status-pending " style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending">NuStep</span>
-            </div>
-          
-            <div class="tv-ex status-pending " style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending">企枱</span>
-            </div>
-          
-            <div class="tv-ex status-pending " style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending">手單車</span>
-            </div>
-          
-            <div class="tv-ex status-pending " style="--row-ex-font:14px;">
-              <span class="tv-ex-name-pending">舉棍<span style="font-size:0.74em; font-weight:900; padding:1px 6px; border-radius:5px; margin-left:4px; background:#e0f2fe; color:#0369a1;">2lb</span></span>
-            </div>
-          
-          <div class="tv-ex status-completed" style="--row-ex-font:14px;">
-            <span class="tv-ex-name-pending" style="text-decoration:line-through;">✓腳單車</span>
-          </div>
-        </div>
-          
-        </div>
-      </div>
-        </div>
-      
-          </section>
-        </main>
+  <main id="workspace" class="workspace"></main>
 
   <!-- 獨立大電視懸浮列 -->
-  <div id="tvFloatBar" class="tv-float-bar" style="display: none;">
-    <button class="tool-btn" onclick="cycleTvPageSize()">📄 分頁: <span id="floatPageLabel">每頁 5 人</span></button>
+  <div id="tvFloatBar" class="tv-float-bar">
+    <button class="tool-btn" onclick="cycleTvPageSize()">📄 分頁: <span id="floatPageLabel">全部顯示</span></button>
     <button id="tvFloatAudio" class="tool-btn is-on" onclick="toggleAudio()">🔊 提示音開</button>
     <button class="tool-btn" onclick="toggleFullscreen()">⛶ 全螢幕</button>
     <button class="tool-btn" onclick="exitStandaloneTV()">⚙️ 返回操作台</button>
@@ -2239,7 +1158,9 @@
           <span style="font-size:12.5px; font-weight:800; color:var(--text-secondary);">今節時間：</span>
           <div style="display:flex; align-items:center; gap:5px;">
             <button class="step-btn" onclick="adjustStartModalMin(-5)">-5m</button>
-            <input id="startMinInput" type="number" min="1" max="90" class="tabular" style="width:54px; padding:4px; text-align:center; font-size:14px; font-weight:900; border:1.5px solid var(--border-strong); border-radius:6px;" onchange="applyStartModalMin(this.value)">
+            <input id="startMinInput" type="number" min="1" max="90" class="tabular"
+                   style="width:54px; padding:4px; text-align:center; font-size:14px; font-weight:900; border:1.5px solid var(--border-strong); border-radius:6px;"
+                   onchange="applyStartModalMin(this.value)" />
             <span style="font-size:12px; font-weight:700;">分鐘</span>
             <button class="step-btn" onclick="adjustStartModalMin(5)">+5m</button>
             <button id="startCountUpToggle" class="step-btn" onclick="toggleStartModalCountUp()">正計時</button>
@@ -2279,7 +1200,7 @@
         <div id="earlyReasonWrap" class="field-group" style="display:none;">
           <span class="field-label" style="color:var(--red);">請點選提早結束原因：</span>
           <div id="earlyReasonGrid" class="reason-grid"></div>
-          <input id="earlyNoteInput" type="text" class="text-input" placeholder="c/o 症狀或補充備註（如：no dizziness / 頭暈 / 右膝痛）" style="margin-top:4px;">
+          <input id="earlyNoteInput" type="text" class="text-input" placeholder="c/o 症狀或補充備註（如：no dizziness / 頭暈 / 右膝痛）" style="margin-top:4px;" />
         </div>
 
         <div id="bpExpandWrap" style="display:none;">
@@ -2317,11 +1238,11 @@
           <div class="form-grid">
             <div class="field-group">
               <label class="field-label">步行距離 (米 m)</label>
-              <input id="walkDistInput" type="number" min="1" max="1000" class="text-input tabular" placeholder="例如：20">
+              <input id="walkDistInput" type="number" min="1" max="1000" class="text-input tabular" placeholder="例如：20" />
             </div>
             <div class="field-group">
               <label class="field-label">輔助器具／協助情況</label>
-              <input id="walkAssistInput" type="text" class="text-input" placeholder="如：Rollator (1A)">
+              <input id="walkAssistInput" type="text" class="text-input" placeholder="如：Rollator (1A)" />
             </div>
           </div>
           <div class="field-group" id="walkStaffSection">
@@ -2355,18 +1276,18 @@
           <div class="form-grid">
             <div class="field-group">
               <label class="field-label">量度時機</label>
-              <input id="adhocBpLabel" type="text" class="text-input" value="Pre standing BP">
+              <input id="adhocBpLabel" type="text" class="text-input" value="Pre standing BP" />
             </div>
             <div class="field-group">
               <label class="field-label">量度時間 (HH:MM)</label>
-              <input id="adhocBpTime" type="text" class="text-input tabular" placeholder="留空則自動填現在時間">
+              <input id="adhocBpTime" type="text" class="text-input tabular" placeholder="留空則自動填現在時間" />
             </div>
             <div class="field-group">
               <label class="field-label">SBP / DBP / HR</label>
               <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px;">
-                <input id="aSbp" type="number" class="bp-input tabular" placeholder="122">
-                <input id="aDbp" type="number" class="bp-input tabular" placeholder="55">
-                <input id="aHr" type="number" class="bp-input tabular" placeholder="60">
+                <input id="aSbp" type="number" class="bp-input tabular" placeholder="122" />
+                <input id="aDbp" type="number" class="bp-input tabular" placeholder="55" />
+                <input id="aHr" type="number" class="bp-input tabular" placeholder="60" />
               </div>
             </div>
           </div>
@@ -2395,15 +1316,15 @@
           </div>
           <div class="field-group" id="edWardGroup" style="display:none;">
             <label class="field-label">所屬病房 *</label>
-            <input id="edWard" type="text" class="text-input" placeholder="如：4A / 5B / L2">
+            <input id="edWard" type="text" class="text-input" placeholder="如：4A / 5B / L2" />
           </div>
           <div class="field-group">
             <label class="field-label">床號 *</label>
-            <input id="edBed" type="text" class="text-input" placeholder="如：21">
+            <input id="edBed" type="text" class="text-input" placeholder="如：21" />
           </div>
           <div class="field-group">
             <label class="field-label">顯示名稱／代號 * <span id="edMaskLive" style="color:var(--primary);"></span></label>
-            <input id="edName" type="text" class="text-input" placeholder="如：林淑儀（雲端自動同步為「林X儀」）" oninput="updateLiveMaskPreview()">
+            <input id="edName" type="text" class="text-input" placeholder="如：林淑儀（雲端自動同步為「林X儀」）" oninput="updateLiveMaskPreview()" />
           </div>
           <div class="field-group">
             <label class="field-label">出席狀態</label>
@@ -2415,7 +1336,7 @@
           <span class="field-label">主診治療師：</span>
           <div style="display:flex; flex-wrap:wrap; align-items:center; gap:7px;">
             <div id="edTherapistChips" class="chip-row"></div>
-            <input id="edTherapistCustom" type="text" class="text-input" placeholder="臨時輸入" style="width:100px; padding:5px 8px;">
+            <input id="edTherapistCustom" type="text" class="text-input" placeholder="臨時輸入" style="width:100px; padding:5px 8px;" />
           </div>
         </div>
 
@@ -2450,7 +1371,8 @@
             <span class="field-label">接送附加設備（可多選）：</span>
             <div id="edTrExtraChips" class="chip-row"></div>
             <div class="add-inline-row" style="margin-top:4px;">
-              <input id="edCustomTrExtra" type="text" class="text-input" placeholder="手動輸入設備（如：氧氣樽）" style="flex:1; padding:5px 8px; font-size:12.5px;" onkeydown="if(event.key==='Enter') addCustomTrExtraToDraft()">
+              <input id="edCustomTrExtra" type="text" class="text-input" placeholder="手動輸入設備（如：氧氣樽）" style="flex:1; padding:5px 8px; font-size:12.5px;"
+                     onkeydown="if(event.key==='Enter') addCustomTrExtraToDraft()" />
               <button class="btn-secondary" style="padding:5px 9px;" onclick="addCustomTrExtraToDraft()">＋加入</button>
             </div>
           </div>
@@ -2465,11 +1387,11 @@
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
             <label class="field-label">📌 特別注意事項（會同步至雲端）：</label>
             <label class="toggle-switch" style="font-size:12px;">
-              <input id="edShowNoteTv" type="checkbox">
+              <input id="edShowNoteTv" type="checkbox" />
               <span>於大電視底部置中顯示（預設不顯示）</span>
             </label>
           </div>
-          <input id="edSpecialNote" type="text" class="text-input" placeholder="例如：裝有心臟起搏器，企車需分段度血壓 / NSTEMI, RPE&lt;14">
+          <input id="edSpecialNote" type="text" class="text-input" placeholder="例如：裝有心臟起搏器，企車需分段度血壓 / NSTEMI, RPE<14" />
         </div>
 
         <div class="field-group">
@@ -2840,22 +1762,28 @@
       });
     }
 
+    function commitActiveSessionTransportToMap() {
+      ensureSessionTransportMap();
+      const sid = getCurrentSessionId();
+      state.sessionTransportState[sid] = {
+        onDutyTransport: Array.isArray(state.onDutyTransport) ? [...state.onDutyTransport] : [],
+        transportCounter: Number(state.transportCounter) || 0
+      };
+    }
+
     function syncActiveSessionTransportPointers() {
       ensureSessionTransportMap();
       const sid = getCurrentSessionId();
       const curBucket = state.sessionTransportState[sid];
-      if (Array.isArray(state.onDutyTransport) && state.onDutyTransport.length > 0 && curBucket.onDutyTransport.length === 0) {
-        curBucket.onDutyTransport = [...state.onDutyTransport];
-        curBucket.transportCounter = Number(state.transportCounter) || 0;
-      }
-      state.onDutyTransport = curBucket.onDutyTransport;
-      state.transportCounter = curBucket.transportCounter;
+      state.onDutyTransport = Array.isArray(curBucket.onDutyTransport) ? [...curBucket.onDutyTransport] : [];
+      state.transportCounter = Number(curBucket.transportCounter) || 0;
     }
 
     function setCurrentLocation(loc) {
       const active = getActiveSessionIds();
       const match = active.find(id => getSessionMeta(id).location === loc);
       if (!match) return;
+      commitActiveSessionTransportToMap();
       state.settings.currentSessionId = match;
       syncActiveSessionTransportPointers();
       tvPageIndex = 0;
@@ -2867,6 +1795,7 @@
     function setCurrentSession(sessionId) {
       const active = getActiveSessionIds();
       if (!active.includes(sessionId)) return;
+      commitActiveSessionTransportToMap();
       state.settings.currentSessionId = sessionId;
       syncActiveSessionTransportPointers();
       tvPageIndex = 0;
@@ -3071,11 +2000,17 @@
     }
 
     /* ========================================================================
-       3 層衝突安全同步合併引擎（在線＋離線全域安全合併＋Firebase Transaction）
+       穩定版 3 層雲端同步引擎（無 undefined 報錯 / 零時鐘偏差漏接 / 保護 reset_backups）
        ======================================================================== */
+    const CLIENT_INSTANCE_ID = uid('cli');
+    let lastOwnWriteNonce = '';
     let hasPendingOfflineChanges = false;
+    let hasDirtyUnpushedChanges = false;
     let isPushInFlight = false;
     let needsAnotherPush = false;
+    let lastSyncedSettingsJson = '';
+    let lastSyncedTransportJson = '';
+    let lastSyncedPatientsJson = '';
     const localDueAlertedIds = new Set();
     const localCriticalAlertedIds = new Set();
 
@@ -3086,6 +2021,28 @@
       early_stopped: 2,
       completed: 3
     };
+
+    /** Firebase RTDB 嚴格禁止任何巢狀 undefined，寫入前必須徹底清理 */
+    function sanitizeForFirebase(obj) {
+      if (obj === undefined) return null;
+      try {
+        return JSON.parse(JSON.stringify(obj));
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function normalizeFirebaseList(val) {
+      if (!val) return [];
+      if (Array.isArray(val)) return val.filter(x => x !== null && x !== undefined);
+      if (typeof val === 'object') {
+        return Object.keys(val)
+          .sort((a, b) => Number(a) - Number(b))
+          .map(k => val[k])
+          .filter(x => x !== null && x !== undefined);
+      }
+      return [];
+    }
 
     function mergeTimestampMap(mapA, mapB) {
       const out = Object.assign({}, (mapA && typeof mapA === 'object') ? mapA : {});
@@ -3101,10 +2058,10 @@
     function mergeLogsUnionById(arrA, arrB, deletedMap = null) {
       const del = (deletedMap && typeof deletedMap === 'object') ? deletedMap : {};
       const map = new Map();
-      (Array.isArray(arrA) ? arrA : []).forEach(item => {
+      normalizeFirebaseList(arrA).forEach(item => {
         if (item && item.id && !del[item.id]) map.set(item.id, item);
       });
-      (Array.isArray(arrB) ? arrB : []).forEach(item => {
+      normalizeFirebaseList(arrB).forEach(item => {
         if (item && item.id && !del[item.id]) map.set(item.id, item);
       });
       return Array.from(map.values());
@@ -3120,20 +2077,28 @@
       const rUpd = Number(remoteEx._updatedAt) || 0;
 
       const metaSrc = preferMetaFrom === 'local' ? localEx : remoteEx;
-      const applyMeta = (base) => Object.assign({}, base, {
-        name: metaSrc.name,
-        category: metaSrc.category,
-        plannedMin: metaSrc.plannedMin,
-        countUp: metaSrc.countUp,
-        mustDo: metaSrc.mustDo,
-        note: metaSrc.note,
-        schedule: metaSrc.schedule,
-        ...(metaSrc.targetSide !== undefined ? { targetSide: metaSrc.targetSide } : {}),
-        ...(metaSrc.targetRegion !== undefined ? { targetRegion: metaSrc.targetRegion } : {}),
-        ...(metaSrc.targetFinger !== undefined ? { targetFinger: metaSrc.targetFinger } : {}),
-        ...(metaSrc.targetAspect !== undefined ? { targetAspect: metaSrc.targetAspect } : {}),
-        ...(metaSrc.customDoc !== undefined ? { customDoc: metaSrc.customDoc } : {})
-      });
+      const fallbackSrc = preferMetaFrom === 'local' ? remoteEx : localEx;
+      const pick = (k, defVal) => {
+        if (metaSrc[k] !== undefined) return metaSrc[k];
+        if (fallbackSrc[k] !== undefined) return fallbackSrc[k];
+        return defVal;
+      };
+      const applyMeta = (base) => {
+        const res = Object.assign({}, base, {
+          name: pick('name', ''),
+          category: pick('category', inferCategoryFromExName(pick('name', ''))),
+          plannedMin: Number(pick('plannedMin', 15)) || 15,
+          countUp: Boolean(pick('countUp', false)),
+          mustDo: Boolean(pick('mustDo', false)),
+          note: pick('note', ''),
+          schedule: pick('schedule', '每日')
+        });
+        ['targetSide', 'targetRegion', 'targetFinger', 'targetAspect', 'customDoc'].forEach(optKey => {
+          const val = metaSrc[optKey] !== undefined ? metaSrc[optKey] : fallbackSrc[optKey];
+          if (val !== undefined && val !== '') res[optKey] = val;
+        });
+        return res;
+      };
 
       if (rReset > lUpd && remoteEx.status === 'pending') return applyMeta(remoteEx);
       if (lReset > rUpd && localEx.status === 'pending') return applyMeta(localEx);
@@ -3141,14 +2106,12 @@
       const lRank = EX_STATUS_RANK[localEx.status] ?? 0;
       const rRank = EX_STATUS_RANK[remoteEx.status] ?? 0;
 
-      // 規則 1：進度優先（已完成 / 提早結束 > 進行中 / 暫停 > 未開始）
       let winner;
       if (lRank > rRank) {
         winner = Object.assign({}, localEx);
       } else if (rRank > lRank) {
         winner = Object.assign({}, remoteEx);
       } else if (lRank === 1 && rRank === 1) {
-        // 規則 2：兩部裝置各自開始了同一病人的同一項運動，保留較早實際開始時間
         const lStart = Number(localEx.startedAt) || Infinity;
         const rStart = Number(remoteEx.startedAt) || Infinity;
         if (lStart < rStart) {
@@ -3158,7 +2121,10 @@
         } else {
           winner = (lUpd >= rUpd) ? Object.assign({}, localEx) : Object.assign({}, remoteEx);
         }
-        winner.startStaffList = Array.from(new Set([...(remoteEx.startStaffList || []), ...(localEx.startStaffList || [])]));
+        winner.startStaffList = Array.from(new Set([
+          ...normalizeFirebaseList(remoteEx.startStaffList),
+          ...normalizeFirebaseList(localEx.startStaffList)
+        ]));
       } else {
         winner = (lUpd >= rUpd) ? Object.assign({}, localEx) : Object.assign({}, remoteEx);
       }
@@ -3169,12 +2135,11 @@
     }
 
     function mergeExercisesArraySafely(localList, remoteList, preferMetaFrom = 'remote', deletedLogIds = null) {
-      const lArr = Array.isArray(localList) ? localList : [];
-      const rArr = Array.isArray(remoteList) ? remoteList : [];
+      const lArr = normalizeFirebaseList(localList);
+      const rArr = normalizeFirebaseList(remoteList);
       const lMap = new Map(lArr.map(e => [e.id, e]));
       const rMap = new Map(rArr.map(e => [e.id, e]));
 
-      // 以較新處方版本作為清單骨架（確保新增運動被保留、明確刪除的運動不會復活）
       const primary = preferMetaFrom === 'local' ? lArr : rArr;
       const secondary = preferMetaFrom === 'local' ? rArr : lArr;
       const orderedIds = [];
@@ -3185,7 +2150,6 @@
           orderedIds.push(e.id);
         }
       });
-      // 若另一邊有已開始／已完成的運動，也一併保護不遺失
       secondary.forEach(e => {
         if (e && e.id && !seen.has(e.id)) {
           const rank = EX_STATUS_RANK[e.status] ?? 0;
@@ -3210,7 +2174,6 @@
       const lResetSeen = Number(localPt._lastSessionResetAt) || 0;
       const rResetSeen = Number(remotePt._lastSessionResetAt) || 0;
 
-      // 若某一方剛執行了該節的「重置運動與PCA」，以較新的重置狀態為準
       if (resetAt > lResetSeen && rResetSeen >= resetAt) {
         return Object.assign({}, remotePt, { _lastSessionResetAt: resetAt });
       }
@@ -3229,7 +2192,9 @@
       const mergedExercises = mergeExercisesArraySafely(localPt.exercises, remotePt.exercises, preferMeta, mergedDeletedLogs);
       const mergedWalkLogs = mergeLogsUnionById(remotePt.walkLogs, localPt.walkLogs, mergedDeletedLogs);
       const mergedBpLogs = mergeLogsUnionById(remotePt.bpLogs, localPt.bpLogs, mergedDeletedLogs);
-      const encObj = (preferMeta === 'local' ? (localPt.encFullName || remotePt.encFullName) : (remotePt.encFullName || localPt.encFullName)) || null;
+      const encObj = (preferMeta === 'local'
+        ? (localPt._clearEncName ? null : (localPt.encFullName || remotePt.encFullName))
+        : (remotePt.encFullName || localPt.encFullName)) || null;
 
       return Object.assign({}, base, {
         ...(encObj ? { encFullName: encObj } : {}),
@@ -3242,35 +2207,52 @@
       });
     }
 
-    function mergePayloadForTransaction(localPayload, remotePayload) {
-      if (!remotePayload || typeof remotePayload !== 'object') return localPayload;
-      const mergedSessionResetAt = mergeTimestampMap(remotePayload.sessionResetAt, localPayload.sessionResetAt);
-      const mergedDeletedPatients = mergeTimestampMap(remotePayload.deletedPatientIds, localPayload.deletedPatientIds);
+    function mergePatientsListForTransaction(localPatients, remotePatients, deletedPatientIds, sessionResetAt) {
+      const rPts = normalizeFirebaseList(remotePatients);
+      const lPts = normalizeFirebaseList(localPatients);
+      if (!rPts.length) return sanitizeForFirebase(lPts.filter(p => p && p.id && !(deletedPatientIds && deletedPatientIds[p.id])));
 
-      const lPts = Array.isArray(localPayload.patients) ? localPayload.patients : [];
-      const rPts = Array.isArray(remotePayload.patients) ? remotePayload.patients : [];
       const lMap = new Map(lPts.map(p => [p.id, p]));
       const rMap = new Map(rPts.map(p => [p.id, p]));
-
       const allIds = [];
       const seen = new Set();
       lPts.forEach(p => { if (p && p.id && !seen.has(p.id)) { seen.add(p.id); allIds.push(p.id); } });
       rPts.forEach(p => { if (p && p.id && !seen.has(p.id)) { seen.add(p.id); allIds.push(p.id); } });
 
-      const mergedPatients = [];
+      const merged = [];
       allIds.forEach(id => {
-        if (mergedDeletedPatients[id]) return;
-        const lp = lMap.get(id);
-        const rp = rMap.get(id);
-        mergedPatients.push(mergePatientSafelySync(lp, rp, 'local', mergedSessionResetAt));
+        if (deletedPatientIds && deletedPatientIds[id]) return;
+        merged.push(mergePatientSafelySync(lMap.get(id), rMap.get(id), 'local', sessionResetAt));
       });
+      merged.forEach(p => { if (p && p._clearEncName) delete p._clearEncName; });
+      return sanitizeForFirebase(merged);
+    }
 
-      return Object.assign({}, localPayload, {
-        updatedAt: Math.max(Number(localPayload.updatedAt) || Date.now(), (Number(remotePayload.updatedAt) || 0) + 1),
-        sessionResetAt: mergedSessionResetAt,
-        deletedPatientIds: mergedDeletedPatients,
-        patients: mergedPatients
+    function getSyncableSettingsSnapshot() {
+      const s = Object.assign({}, state.settings);
+      delete s.firebaseConfigText;
+      return sanitizeForFirebase(s);
+    }
+
+    function getTransportBundleSnapshot() {
+      commitActiveSessionTransportToMap();
+      return sanitizeForFirebase({
+        date: state.date || todayISO(),
+        tvPageSize: Number(state.tvPageSize) || 0,
+        onDutyTransport: Array.isArray(state.onDutyTransport) ? state.onDutyTransport : [],
+        transportCounter: Number(state.transportCounter) || 0,
+        sessionTransportState: state.sessionTransportState || {}
       });
+    }
+
+    function recordSyncedLayerSnapshots(syncPatientsList) {
+      try {
+        lastSyncedSettingsJson = JSON.stringify(getSyncableSettingsSnapshot());
+        lastSyncedTransportJson = JSON.stringify(getTransportBundleSnapshot());
+        if (syncPatientsList !== undefined) {
+          lastSyncedPatientsJson = JSON.stringify(sanitizeForFirebase(syncPatientsList));
+        }
+      } catch (e) {}
     }
 
     window.addEventListener('offline', () => {
@@ -3278,7 +2260,7 @@
     });
 
     window.addEventListener('online', async () => {
-      updateSyncPill('local', '⏳ 網絡恢復，正在安全合併雲端進度...');
+      updateSyncPill('local', '⏳ 網絡恢復，正在同步雲端進度...');
       if (!fbRef) {
         initFirebaseSync();
         return;
@@ -3288,17 +2270,18 @@
         const remote = snap.val();
         if (remote) {
           isApplyingRemoteUpdate = true;
-          await mergeRemoteStateAsync(remote, isFirstSync);
+          await mergeRemoteStateAsync(remote, false, hasPendingOfflineChanges);
           persistLocalOnly();
           isApplyingRemoteUpdate = false;
         }
-        if (hasPendingOfflineChanges) {
-          hasPendingOfflineChanges = false;
-          await pushStateToFirebase();
+        if (hasPendingOfflineChanges || hasDirtyUnpushedChanges) {
+          await pushStateToFirebase(true);
         }
         renderWorkspace();
-        showToast('☁️ 網絡已恢復，已完成離線與雲端運動進度安全合併');
-      } catch (e) {}
+        showToast('☁️ 網絡已恢復，已完成雲端同步');
+      } catch (e) {
+        console.error('[Firebase Online Reconnect Error]', e);
+      }
     });
 
     let fbDb = null;
@@ -3378,36 +2361,110 @@
           const remote = snap.val();
 
           if (!remote) {
+            recordSyncedLayerSnapshots(state.patients);
             updateSyncPill('online', getCloudEncryptionPassword() ? '🔐 已同步（全名已加密）' : '☁️ 已同步（全名不存雲端）');
+            if (hasDirtyUnpushedChanges) pushStateToFirebase(true);
             return;
           }
 
-          if (!isFirstSync && remote.updatedAt && remote.updatedAt <= (state._lastUpdatedAt || 0)) return;
-          isApplyingRemoteUpdate = true;
-          await mergeRemoteStateAsync(remote);
-          persistLocalOnly();
-          renderWorkspace();
-          if (document.getElementById('settingsModal')?.classList.contains('open')) {
-            renderSettingsTabContent();
+          // 只略過「完全等於自己剛剛寫入的那一筆回音」，不再用 updatedAt <= _lastUpdatedAt 避免跨裝置時鐘偏差漏接！
+          if (!isFirstSync && remote._lastWriteNonce && remote._lastWriteNonce === lastOwnWriteNonce) {
+            return;
           }
-          const hasPass = Boolean(getCloudEncryptionPassword());
-          updateSyncPill('online', hasPass ? '🔐 已同步（全名已加密）' : '☁️ 已同步（全名不存雲端）');
-          isApplyingRemoteUpdate = false;
-        }, () => {
+
+          isApplyingRemoteUpdate = true;
+          try {
+            await mergeRemoteStateAsync(remote, isFirstSync, hasPendingOfflineChanges);
+            persistLocalOnly();
+            renderWorkspace();
+            if (document.getElementById('settingsModal')?.classList.contains('open')) {
+              renderSettingsTabContent();
+            }
+            const hasPass = Boolean(getCloudEncryptionPassword());
+            updateSyncPill('online', hasPass ? '🔐 已同步（全名已加密）' : '☁️ 已同步（全名不存雲端）');
+          } catch (err) {
+            console.error('[Firebase Apply Remote Error]', err);
+          } finally {
+            isApplyingRemoteUpdate = false;
+          }
+
+          // 若開頁前或離線期間本機確有未上傳操作，合併完成後立即補送
+          if (hasPendingOfflineChanges && !isPushInFlight) {
+            pushStateToFirebase(true);
+          }
+        }, (err) => {
+          console.error('[Firebase Listener Error]', err);
           fbConnected = false;
           updateSyncPill('error', '❌ Firebase 連線失敗');
         });
-      }).catch(() => {
+      }).catch((err) => {
+        console.error('[Firebase Script Load Error]', err);
         updateSyncPill('error', '⚠️ 無法載入雲端模組（離線運作中）');
       });
     }
 
-    /** 上傳至 Firebase：使用 transaction() 進行原子合併，徹底防止多機同時操作互蓋進度 */
-    async function pushStateToFirebase() {
-      if (!fbRef || isApplyingRemoteUpdate || !hasInitialRemoteSync) return;
-      if (!navigator.onLine) {
+    async function buildSyncPatientsArray() {
+      const namePass = getCloudEncryptionPassword();
+      const canEncryptName = Boolean(namePass && window.crypto && window.crypto.subtle);
+
+      const list = await Promise.all(state.patients.map(async (pt) => {
+        const masked = maskName(pt.name);
+        const sid = getPatientEffectiveSessionId(pt);
+        const rawName = String(pt.name || '').trim();
+        const isRealFullName = Boolean(rawName && !rawName.endsWith('號床') && !rawName.includes('X'));
+        let encFullName = pt.encFullName || null;
+        if (canEncryptName && isRealFullName) {
+          try {
+            encFullName = await encryptNameAes256(rawName, namePass);
+            pt.encFullName = encFullName;
+          } catch (e) {}
+        }
+        return {
+          id: pt.id,
+          sessionId: sid,
+          ward: pt.ward || (getSessionMeta(sid).isL2Fixed ? 'L2' : ''),
+          qrSlot: pt.qrSlot || '',
+          bed: pt.bed || '',
+          ...(encFullName ? { encFullName } : {}),
+          ...(pt._clearEncName ? { _clearEncName: true } : {}),
+          maskedName: (masked && masked !== '—') ? masked : `${pt.bed}號床`,
+          surnameLabel: getSurnameTitle(pt) || '',
+          therapist: pt.therapist || '',
+          side: pt.side || '無',
+          aid: pt.aid || '',
+          aidExtras: normalizeFirebaseList(pt.aidExtras),
+          assist: pt.assist || '',
+          transportMode: pt.transportMode || '',
+          transportExtras: normalizeFirebaseList(pt.transportExtras),
+          riskFall: Boolean(pt.riskFall),
+          riskBp: Boolean(pt.riskBp),
+          riskPacemaker: Boolean(pt.riskPacemaker),
+          specialNote: pt.specialNote || '',
+          showNoteOnTv: Boolean(pt.showNoteOnTv),
+          attendance: pt.attendance || 'present',
+          transportOrder: pt.transportOrder || null,
+          transportStaff: pt.transportStaff || '',
+          transportTime: pt.transportTime || '',
+          walkLogs: normalizeFirebaseList(pt.walkLogs),
+          bpLogs: normalizeFirebaseList(pt.bpLogs),
+          exercises: normalizeFirebaseList(pt.exercises),
+          _prescriptionUpdatedAt: Number(pt._prescriptionUpdatedAt) || 0,
+          _lastSessionResetAt: Number(pt._lastSessionResetAt) || 0,
+          _deletedLogIds: (pt._deletedLogIds && typeof pt._deletedLogIds === 'object') ? pt._deletedLogIds : {}
+        };
+      }));
+      return sanitizeForFirebase(list) || [];
+    }
+
+    /** 上傳至 Firebase：分層按需寫入（patients 用獨立 child transaction，設定與接送用 update，絕不碰 reset_backups、絕不傳 undefined） */
+    async function pushStateToFirebase(forceAll = false) {
+      if (isApplyingRemoteUpdate) return;
+      if (!fbRef || !hasInitialRemoteSync || !navigator.onLine) {
         hasPendingOfflineChanges = true;
-        updateSyncPill('error', '⚠️ 離線中（暫存本機，重連後自動合併）');
+        hasDirtyUnpushedChanges = true;
+        if (!navigator.onLine) {
+          updateSyncPill('error', '⚠️ 離線中（暫存本機，重連後自動合併）');
+        }
         return;
       }
       if (isPushInFlight) {
@@ -3418,164 +2475,183 @@
 
       try {
         const now = Date.now();
-        state._lastUpdatedAt = now;
+        const writeNonce = uid('w');
+        const syncableSettings = getSyncableSettingsSnapshot();
+        const transportBundle = getTransportBundleSnapshot();
+        const syncPatients = await buildSyncPatientsArray();
 
-        const syncableSettings = Object.assign({}, state.settings);
-        delete syncableSettings.firebaseConfigText;
+        const settingsJson = JSON.stringify(syncableSettings);
+        const transportJson = JSON.stringify(transportBundle);
+        const patientsJson = JSON.stringify(syncPatients);
 
-        const namePass = getCloudEncryptionPassword();
-        const canEncryptName = Boolean(namePass && window.crypto && window.crypto.subtle);
+        const settingsChanged = forceAll || !lastSyncedSettingsJson || settingsJson !== lastSyncedSettingsJson;
+        const transportChanged = forceAll || !lastSyncedTransportJson || transportJson !== lastSyncedTransportJson;
+        const patientsChanged = forceAll || !lastSyncedPatientsJson || patientsJson !== lastSyncedPatientsJson;
 
-        const syncPatients = await Promise.all(state.patients.map(async (pt) => {
-          const masked = maskName(pt.name);
-          const sid = getPatientEffectiveSessionId(pt);
-          const rawName = String(pt.name || '').trim();
-          const isRealFullName = Boolean(rawName && !rawName.endsWith('號床') && !rawName.includes('X'));
-          let encFullName = pt.encFullName || null;
-          if (canEncryptName && isRealFullName) {
-            try {
-              encFullName = await encryptNameAes256(rawName, namePass);
-              pt.encFullName = encFullName;
-            } catch (e) {}
-          }
-          return {
-            id: pt.id,
-            sessionId: sid,
-            ward: pt.ward || (getSessionMeta(sid).isL2Fixed ? 'L2' : ''),
-            qrSlot: pt.qrSlot || '',
-            bed: pt.bed,
-            ...(encFullName ? { encFullName } : {}),
-            maskedName: (masked && masked !== '—') ? masked : `${pt.bed}號床`,
-            surnameLabel: getSurnameTitle(pt),
-            therapist: pt.therapist || '',
-            side: pt.side,
-            aid: pt.aid,
-            aidExtras: pt.aidExtras || [],
-            assist: pt.assist,
-            transportMode: pt.transportMode || '',
-            transportExtras: pt.transportExtras || [],
-            riskFall: Boolean(pt.riskFall),
-            riskBp: Boolean(pt.riskBp),
-            riskPacemaker: Boolean(pt.riskPacemaker),
-            specialNote: pt.specialNote || '',
-            showNoteOnTv: Boolean(pt.showNoteOnTv),
-            attendance: pt.attendance,
-            transportOrder: pt.transportOrder || null,
-            transportStaff: pt.transportStaff || '',
-            transportTime: pt.transportTime || '',
-            walkLogs: pt.walkLogs || [],
-            bpLogs: pt.bpLogs || [],
-            exercises: pt.exercises || [],
-            _prescriptionUpdatedAt: Number(pt._prescriptionUpdatedAt) || 0,
-            _lastSessionResetAt: Number(pt._lastSessionResetAt) || 0,
-            _deletedLogIds: pt._deletedLogIds || {}
-          };
-        }));
+        if (!settingsChanged && !transportChanged && !patientsChanged) {
+          hasDirtyUnpushedChanges = false;
+          hasPendingOfflineChanges = false;
+          return;
+        }
 
-        ensureSessionTransportMap();
-        const payload = {
-          updatedAt: now,
-          date: state.date,
-          tvPageSize: state.tvPageSize,
-          onDutyTransport: state.onDutyTransport,
-          transportCounter: state.transportCounter,
-          sessionTransportState: state.sessionTransportState,
-          sessionResetAt: state.sessionResetAt || {},
-          deletedPatientIds: state.deletedPatientIds || {},
-          settings: syncableSettings,
-          patients: syncPatients
-        };
+        const cleanDeletedPatients = sanitizeForFirebase(state.deletedPatientIds || {}) || {};
+        const cleanSessionResetAt = sanitizeForFirebase(state.sessionResetAt || {}) || {};
 
-        const txResult = await fbRef.transaction((currentRemote) => {
-          return mergePayloadForTransaction(payload, currentRemote);
-        });
-
-        if (txResult && txResult.committed && txResult.snapshot) {
-          const committedVal = txResult.snapshot.val();
-          if (committedVal && committedVal.updatedAt) {
-            state._lastUpdatedAt = Math.max(state._lastUpdatedAt, committedVal.updatedAt);
+        // 第 1 步：若有病人或運動異動，僅針對 patients 子節點執行原子安全合併（絕不影響 reset_backups 與 settings）
+        let committedPatients = syncPatients;
+        if (patientsChanged) {
+          const txResult = await fbRef.child('patients').transaction((remotePatients) => {
+            return mergePatientsListForTransaction(
+              syncPatients,
+              remotePatients,
+              cleanDeletedPatients,
+              cleanSessionResetAt
+            );
+          });
+          if (txResult && txResult.committed && txResult.snapshot) {
+            committedPatients = normalizeFirebaseList(txResult.snapshot.val());
           }
         }
+
+        // 第 2 步：以 fbRef.update() 只更新有變動的設定／接送／元資料欄位（絕不覆蓋 reset_backups）
+        const patch = {
+          updatedAt: now,
+          _lastWriteNonce: writeNonce,
+          _lastWriterId: CLIENT_INSTANCE_ID
+        };
+        if (settingsChanged) patch.settings = syncableSettings;
+        if (transportChanged) {
+          patch.date = transportBundle.date;
+          patch.tvPageSize = transportBundle.tvPageSize;
+          patch.onDutyTransport = transportBundle.onDutyTransport;
+          patch.transportCounter = transportBundle.transportCounter;
+          patch.sessionTransportState = transportBundle.sessionTransportState;
+        }
+        if (patientsChanged) {
+          patch.deletedPatientIds = cleanDeletedPatients;
+          patch.sessionResetAt = cleanSessionResetAt;
+        }
+
+        lastOwnWriteNonce = writeNonce;
+        await fbRef.update(sanitizeForFirebase(patch));
+
+        state._lastUpdatedAt = now;
+        recordSyncedLayerSnapshots(committedPatients);
         hasPendingOfflineChanges = false;
-        updateSyncPill('online', canEncryptName ? '🔐 已同步（全名已加密）' : '☁️ 已同步（全名不存雲端）');
+        hasDirtyUnpushedChanges = false;
+
+        const hasPass = Boolean(getCloudEncryptionPassword() && window.crypto && window.crypto.subtle);
+        updateSyncPill('online', hasPass ? '🔐 已同步（全名已加密）' : '☁️ 已同步（全名不存雲端）');
       } catch (e) {
+        console.error('[Firebase Push Error]', e);
         hasPendingOfflineChanges = true;
+        hasDirtyUnpushedChanges = true;
+        updateSyncPill('error', '❌ 雲端寫入失敗（稍後自動重試）');
       } finally {
         isPushInFlight = false;
         if (needsAnotherPush) {
           needsAnotherPush = false;
-          pushStateToFirebase();
+          pushStateToFirebase(false);
         }
       }
     }
 
-    async function mergeRemoteStateAsync(remote, isFirstSync = false) {
-      if (remote && typeof remote === 'object') { migrateTouchFloorToStandingTraining(remote); normalizeExerciseCategoriesToZh(remote); }
-      state._lastUpdatedAt = Math.max(Number(state._lastUpdatedAt) || 0, Number(remote.updatedAt) || Date.now());
-      state.sessionResetAt = mergeTimestampMap(state.sessionResetAt, remote.sessionResetAt);
-      state.deletedPatientIds = mergeTimestampMap(state.deletedPatientIds, remote.deletedPatientIds);
-
-      if (remote.tvPageSize !== undefined) state.tvPageSize = Number(remote.tvPageSize);
-      if (remote.sessionTransportState && typeof remote.sessionTransportState === 'object') {
-        state.sessionTransportState = Object.assign({}, state.sessionTransportState || {}, remote.sessionTransportState);
+    async function mergeRemoteStateAsync(remote, isFirstSync = false, shouldMergeOfflineLocal = false) {
+      if (remote && typeof remote === 'object') {
+        migrateTouchFloorToStandingTraining(remote);
+        normalizeExerciseCategoriesToZh(remote);
       }
-      state.onDutyTransport = Array.isArray(remote.onDutyTransport) ? remote.onDutyTransport : [];
-      if (remote.transportCounter !== undefined) state.transportCounter = Number(remote.transportCounter) || 0;
+      state._lastUpdatedAt = Math.max(Number(state._lastUpdatedAt) || 0, Number(remote.updatedAt) || Date.now());
+      state.sessionResetAt = shouldMergeOfflineLocal
+        ? mergeTimestampMap(state.sessionResetAt, remote.sessionResetAt)
+        : Object.assign({}, (remote.sessionResetAt && typeof remote.sessionResetAt === 'object') ? remote.sessionResetAt : {});
+      state.deletedPatientIds = shouldMergeOfflineLocal
+        ? mergeTimestampMap(state.deletedPatientIds, remote.deletedPatientIds)
+        : Object.assign({}, (remote.deletedPatientIds && typeof remote.deletedPatientIds === 'object') ? remote.deletedPatientIds : {});
+
+      if (remote.date) state.date = remote.date;
+      if (remote.tvPageSize !== undefined) state.tvPageSize = Number(remote.tvPageSize);
 
       if (remote.settings && typeof remote.settings === 'object') {
         const keepFbCfg = state.settings.firebaseConfigText;
         const keepRoomId = state.settings.firebaseRoomId;
-        state.settings = Object.assign({}, state.settings, remote.settings, {
+        state.settings = Object.assign({}, createDefaultSettings(), remote.settings, {
           firebaseConfigText: keepFbCfg,
           firebaseRoomId: keepRoomId
         });
       }
 
+      if (remote.sessionTransportState && typeof remote.sessionTransportState === 'object') {
+        state.sessionTransportState = JSON.parse(JSON.stringify(remote.sessionTransportState));
+        syncActiveSessionTransportPointers();
+      } else {
+        state.onDutyTransport = normalizeFirebaseList(remote.onDutyTransport);
+        if (remote.transportCounter !== undefined) state.transportCounter = Number(remote.transportCounter) || 0;
+        commitActiveSessionTransportToMap();
+      }
+      // 若目前節的 bucket 為空但頂層 remote.onDutyTransport 有值（相容舊資料），補上
+      if ((!state.onDutyTransport || state.onDutyTransport.length === 0) && Array.isArray(remote.onDutyTransport) && remote.onDutyTransport.length > 0) {
+        state.onDutyTransport = [...remote.onDutyTransport];
+        commitActiveSessionTransportToMap();
+      }
+
       const namePass = getCloudEncryptionPassword();
       const canDecryptName = Boolean(namePass && window.crypto && window.crypto.subtle);
 
-      if (Array.isArray(remote.patients)) {
-        const useRemoteOnly = Boolean(state._isFreshDefault || (isFirstSync && !hasPendingOfflineChanges && (!state.patients || state.patients.length === 0)));
-        const localMap = useRemoteOnly ? new Map() : new Map(state.patients.map(p => [p.id, p]));
-        const remoteMap = new Map(remote.patients.map(p => [p.id, p]));
-        const allIds = [];
-        const seen = new Set();
-        remote.patients.forEach(p => { if (p && p.id && !seen.has(p.id)) { seen.add(p.id); allIds.push(p.id); } });
-        if (!useRemoteOnly) {
-          state.patients.forEach(p => { if (p && p.id && !seen.has(p.id)) { seen.add(p.id); allIds.push(p.id); } });
-        }
-        state._isFreshDefault = false;
+      const remotePatients = normalizeFirebaseList(remote.patients);
+      const localMap = new Map((state.patients || []).map(p => [p.id, p]));
+      const remoteMap = new Map(remotePatients.map(p => [p.id, p]));
 
-        const activeIds = allIds.filter(id => !(state.deletedPatientIds && state.deletedPatientIds[id]));
-        state.patients = await Promise.all(activeIds.map(async (id) => {
-          const lp = localMap.get(id);
-          const rp = remoteMap.get(id);
-          const mergedPt = mergePatientSafelySync(lp, rp, 'remote', state.sessionResetAt);
+      // 核心原則：當本機沒有未上傳的離線修改（包含登入、首次載入、正常在線同步、手機 QR Code）時，
+      // 100% 以雲端名單與進度為單一真相來源（僅保留本機針對相同 ID 已記憶的全名）！
+      const useCloudAsTruth = !shouldMergeOfflineLocal || Boolean(state._isFreshDefault);
 
-          const hasLocalFullName = lp && lp.name && !lp.name.endsWith('號床') && !lp.name.includes('X');
-          const encObj = mergedPt.encFullName || null;
-          let decryptedName = '';
-          if (canDecryptName && encObj) {
-            try {
-              decryptedName = await decryptNameAes256(encObj, namePass);
-            } catch (e) {
-              decryptedName = '';
-            }
-          }
-          const resolvedName = decryptedName
-            ? decryptedName
-            : (hasLocalFullName
-              ? lp.name
-              : (mergedPt.maskedName || (lp ? lp.name : `${mergedPt.bed}號床`)));
-
-          return Object.assign({}, mergedPt, {
-            name: resolvedName,
-            specialNote: mergedPt.specialNote !== undefined ? mergedPt.specialNote : (lp ? lp.specialNote : ''),
-            showNoteOnTv: mergedPt.showNoteOnTv !== undefined ? Boolean(mergedPt.showNoteOnTv) : (lp ? lp.showNoteOnTv : false)
-          });
-        }));
+      const allIds = [];
+      const seen = new Set();
+      remotePatients.forEach(p => { if (p && p.id && !seen.has(p.id)) { seen.add(p.id); allIds.push(p.id); } });
+      if (!useCloudAsTruth) {
+        (state.patients || []).forEach(p => { if (p && p.id && !seen.has(p.id)) { seen.add(p.id); allIds.push(p.id); } });
       }
+      state._isFreshDefault = false;
+
+      const activeIds = allIds.filter(id => !(state.deletedPatientIds && state.deletedPatientIds[id]));
+      state.patients = await Promise.all(activeIds.map(async (id) => {
+        const lp = localMap.get(id);
+        const rp = remoteMap.get(id);
+        const chosenPt = useCloudAsTruth ? rp : mergePatientSafelySync(lp, rp, 'remote', state.sessionResetAt);
+
+        const hasLocalFullName = lp && lp.name && !lp.name.endsWith('號床') && !lp.name.includes('X');
+        const encObj = chosenPt.encFullName || (lp ? lp.encFullName : null) || null;
+        let decryptedName = '';
+        if (canDecryptName && encObj) {
+          try {
+            decryptedName = await decryptNameAes256(encObj, namePass);
+          } catch (e) {
+            decryptedName = '';
+          }
+        }
+        const resolvedName = decryptedName
+          ? decryptedName
+          : (hasLocalFullName
+            ? lp.name
+            : (chosenPt.maskedName || (lp ? lp.name : `${chosenPt.bed}號床`)));
+
+        return Object.assign({}, chosenPt, {
+          ...(encObj ? { encFullName: encObj } : {}),
+          name: resolvedName,
+          aidExtras: normalizeFirebaseList(chosenPt.aidExtras),
+          transportExtras: normalizeFirebaseList(chosenPt.transportExtras),
+          walkLogs: normalizeFirebaseList(chosenPt.walkLogs),
+          bpLogs: normalizeFirebaseList(chosenPt.bpLogs),
+          exercises: normalizeFirebaseList(chosenPt.exercises),
+          specialNote: chosenPt.specialNote !== undefined ? chosenPt.specialNote : (lp ? lp.specialNote : ''),
+          showNoteOnTv: chosenPt.showNoteOnTv !== undefined ? Boolean(chosenPt.showNoteOnTv) : (lp ? lp.showNoteOnTv : false)
+        });
+      }));
+
       state = ensureStateIntegrity(state);
+      syncActiveSessionTransportPointers();
+      recordSyncedLayerSnapshots(remotePatients);
     }
 
     let syncChannel = null;
@@ -4226,6 +3302,7 @@
     function persistState(broadcast = true) {
       if (state) state._isFreshDefault = false;
       hasUnsavedDailyWork = true;
+      if (broadcast) hasDirtyUnpushedChanges = true;
       persistLocalOnly();
       if (broadcast && syncChannel) {
         try { syncChannel.postMessage({ type: 'SYNC_STATE', state }); } catch (e) {}
@@ -4680,6 +3757,14 @@
       }
 
       if (!pt) {
+        if (!hasInitialRemoteSync && navigator.onLine) {
+          return `
+            <div class="mobile-bed-app" style="justify-content:center; align-items:center; text-align:center;">
+              <div style="font-size:26px; font-weight:900; color:#38bdf8;">⏳ 正在從雲端同步 ${esc(headerCodeLabel)} ...</div>
+              <div style="color:#94a3b8; font-size:14px;">請稍候 1–2 秒，連線完成後會自動顯示排程</div>
+            </div>
+          `;
+        }
         return `
           <div class="mobile-bed-app" style="justify-content:center; align-items:center; text-align:center;">
             <div style="font-size:28px; font-weight:900;">${esc(headerCodeLabel)} 暫無排程</div>
@@ -4759,7 +3844,7 @@
       return `
         <div class="mobile-bed-app">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:15px; font-weight:900; color:#38bdf8;">☁️ 運動記錄</span>
+            <span style="font-size:14px; font-weight:900; color:${fbConnected ? '#34d399' : '#fbbf24'};">${fbConnected ? '☁️ 雲端已同步' : '⏳ 雲端連線中...'}</span>
             <span class="tabular" style="font-size:13px; color:#94a3b8;">${nowHHMM()}</span>
           </div>
 
@@ -5773,6 +4858,7 @@
         if (state.onDutyTransport.length <= 1) return;
         state.onDutyTransport = state.onDutyTransport.filter(s => s !== ch);
       } else state.onDutyTransport.push(ch);
+      commitActiveSessionTransportToMap();
       persistState(true);
       renderWorkspace();
     }
@@ -5801,6 +4887,7 @@
       if (!pt.transportOrder) { state.transportCounter = (Number(state.transportCounter) || 0) + 1; pt.transportOrder = state.transportCounter; }
       pt.transportStaff = staff;
       pt.transportTime = nowHHMM();
+      commitActiveSessionTransportToMap();
       openTransportPickerPtId = null;
       persistState(true);
       renderWorkspace();
@@ -7661,7 +6748,7 @@
           }
         } catch (e) {}
       }
-      await pushStateToFirebase();
+      await pushStateToFirebase(true);
       renderWorkspace();
       renderSettingsTabContent();
       showToast('🔐 已更新全名 AES-256 加密密碼並完成雙向解密／同步！');
@@ -7669,7 +6756,9 @@
 
     async function clearE2eePassword() {
       setCloudEncryptionPassword('');
-      await pushStateToFirebase();
+      state.patients.forEach(p => { delete p.encFullName; p._clearEncName = true; });
+      await pushStateToFirebase(true);
+      state.patients.forEach(p => { delete p._clearEncName; });
       renderWorkspace();
       renderSettingsTabContent();
       showToast('☁️ 已清除密碼：全名不再上傳雲端（其他裝置僅顯示「姓X名」）');
@@ -7740,7 +6829,8 @@
           () => {
             state = ensureStateIntegrity(parsed);
             state._lastUpdatedAt = Date.now();
-            persistState(true);
+            persistLocalOnly();
+            pushStateToFirebase(true);
             renderWorkspace();
             renderSettingsTabContent();
             showToast(`✅ 已成功從 JSON 還原 ${ptCount} 位病人與全部設定！`);
@@ -7840,6 +6930,7 @@
             pt.transportTime = timeNow;
           });
           state.transportCounter = counter;
+          commitActiveSessionTransportToMap();
           persistState(true);
           renderWorkspace();
           showToast(`⚡ 已按排位次序自動分配 ${targetPts.length} 位病人接送！`);
@@ -7854,6 +6945,7 @@
       if (!state.settings[key].includes(v)) state.settings[key].push(v);
       if (key === 'assistants' && !state.onDutyTransport.includes(v)) {
         state.onDutyTransport.push(v);
+        commitActiveSessionTransportToMap();
       }
       persistState(true);
       renderWorkspace();
@@ -7865,6 +6957,7 @@
       state.settings[key] = state.settings[key].filter(x => x !== val);
       if (key === 'assistants') {
         state.onDutyTransport = state.onDutyTransport.filter(x => x !== val);
+        commitActiveSessionTransportToMap();
       }
       persistState(true);
       renderWorkspace();
@@ -8216,13 +7309,17 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden' && state) {
         persistLocalOnly();
-        if (typeof pushStateToFirebase === 'function') pushStateToFirebase();
+        if ((hasDirtyUnpushedChanges || hasPendingOfflineChanges) && typeof pushStateToFirebase === 'function') {
+          pushStateToFirebase();
+        }
       }
     });
     window.addEventListener('pagehide', () => {
       if (state) {
         persistLocalOnly();
-        if (typeof pushStateToFirebase === 'function') pushStateToFirebase();
+        if ((hasDirtyUnpushedChanges || hasPendingOfflineChanges) && typeof pushStateToFirebase === 'function') {
+          pushStateToFirebase();
+        }
       }
     });
 
@@ -8276,6 +7373,5 @@
     window.addEventListener('resize', () => { if (!mobileBedNum && !(mobileSessionId && mobileSlotCode)) renderWorkspace(); });
     init();
   </script>
-
-
-</body></html>
+</body>
+</html>
