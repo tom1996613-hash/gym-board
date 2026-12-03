@@ -296,10 +296,31 @@
 
     .band-header { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 6px; font-size: 12px; font-weight: 800; color: var(--text-muted); }
     .band-count { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+    .band-count.unassigned { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
     .band-count.waiting { background: #e0f2fe; color: #0369a1; }
     .band-count.active { background: #d1fae5; color: #047857; }
     .band-count.done { background: #e2e8f0; color: #475569; }
     .band-count.inactive { background: #f1f5f9; color: #64748b; }
+    .pc-order-bar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+      background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 8px;
+      padding: 6px 10px; margin-bottom: 6px; font-size: 12px; font-weight: 800; color: #1e40af;
+    }
+    .pc-order-controls {
+      display: inline-flex; align-items: center; gap: 3px;
+      background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 7px; padding: 2px 4px;
+    }
+    .pc-order-handle {
+      cursor: grab; color: #475569; font-weight: 900; padding: 0 4px; font-size: 13px; user-select: none;
+    }
+    .pc-order-btn {
+      width: 24px; height: 24px; border-radius: 5px; font-size: 12px; font-weight: 900;
+      background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .pc-order-btn:hover { background: #e0f2fe; border-color: #0284c7; color: #0369a1; }
+    .pc-card.is-custom-order { cursor: grab; }
+    .pc-card.is-drag-over { outline: 3px dashed #0284c7; outline-offset: 2px; }
 
     /* PC 病人卡片 */
     .pc-card {
@@ -1133,6 +1154,39 @@
       border-color: #0284c7;
       color: #ffffff;
     }
+
+    .pc-tag.postnote-btn { background: #ede9fe; border-color: #c4b5fd; color: #5b21b6; }
+    .pc-tag.postnote-btn.has-note { background: #6d28d9; border-color: #5b21b6; color: #ffffff; }
+    .pc-postnote-banner {
+      font-size: 12px; font-weight: 800; color: #4c1d95;
+      background: #f5f3ff; border: 1.5px solid #c4b5fd; border-radius: 6px;
+      padding: 5px 9px; margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      cursor: pointer;
+    }
+    .pc-postnote-banner:hover { background: #ede9fe; }
+    .m-postnote-btn {
+      width: 100%; padding: 13px 15px; border-radius: 14px;
+      background: #ffffff; color: #5b21b6; border: 2.5px solid #7c3aed;
+      font-size: 17.5px; font-weight: 900; display: flex; flex-direction: column; gap: 4px; text-align: left;
+    }
+    .m-postnote-btn.has-note { background: #5b21b6; color: #ffffff; border-color: #4c1d95; }
+    .rep-export-bar {
+      background: #f0fdfa; border: 1.5px solid #5eead4; border-radius: 10px;
+      padding: 9px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .rep-th-actions {
+      display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px;
+    }
+    .rep-th-btn {
+      padding: 3px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 900;
+      background: rgba(255, 255, 255, 0.2); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.45);
+      white-space: nowrap;
+    }
+    .rep-th-btn:hover { background: rgba(255, 255, 255, 0.34); }
+    .rep-postnote-box {
+      margin-top: 6px; background: #f5f3ff; border: 1px solid #c4b5fd; border-radius: 6px;
+      padding: 5px 9px; font-size: 12px; color: #4c1d95; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
   </style>
 </head>
 <body>
@@ -1621,6 +1675,37 @@
     </div>
   </div>
 
+
+  <!-- 彈窗 13：📝 每天運動後備註（記錄個別病人特別事件，自動附於 Documentation 最後） -->
+  <div id="dailyNoteModal" class="modal-backdrop" onclick="onBackdrop(event, 'dailyNoteModal')">
+    <div class="modal-box" style="max-width:560px;">
+      <div class="modal-header">
+        <div class="modal-title" id="dailyNoteModalTitle">📝 每天運動後備註</div>
+        <button class="modal-close" onclick="closeModal('dailyNoteModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="dailyNotePtInfo" style="background:#f5f3ff; border:1.5px solid #c4b5fd; border-radius:8px; padding:9px 12px; font-size:13px; color:#4c1d95;"></div>
+        <div class="field-group">
+          <span class="field-label">快捷點選常用事件（可重複點選累加）：</span>
+          <div id="dailyNoteQuickChips" class="chip-row"></div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="dailyPostNoteInput">今日特別事件／運動後備註（將顯示於英文 Documentation 最後）：</label>
+          <textarea id="dailyPostNoteInput" class="text-input" rows="4" style="min-height:104px; line-height:1.55; resize:vertical;"
+                    placeholder="例如：c/o mild R knee pain after cycling, advised rest & informed PT / 轉移時見少許頭暈，休息後好轉..."></textarea>
+          <div class="field-hint">※ 此備註只屬今日紀錄（每日按「🔄 重置運動與PCA」時會先自動備份至雲端再清空，不影響常規特別注意事項）。</div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button type="button" class="btn-secondary" style="color:var(--red); border-color:#fca5a5;" onclick="clearDailyPostNote()">🗑️ 清除今日備註</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn-secondary" onclick="closeModal('dailyNoteModal')">取消</button>
+          <button type="button" class="btn-primary" style="background:#6d28d9;" onclick="saveDailyPostNote()">✓ 儲存並同步</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toastStack" class="toast-stack"></div>
   <script id="embeddedStateScript" type="application/json">null</script>
 
@@ -1870,41 +1955,58 @@
       return [];
     }
 
+    function isC3S3AdvancedTransportSession(sessionId) {
+      return (sessionId || getCurrentSessionId()) === 'C3_S3';
+    }
+
     function ensureSessionTransportMap() {
       if (!state.sessionTransportState || typeof state.sessionTransportState !== 'object') {
         state.sessionTransportState = {};
       }
+      const validAssistants = (state.settings && Array.isArray(state.settings.assistants)) ? state.settings.assistants : null;
       GYM_SESSION_CATALOG.forEach(m => {
         if (!state.sessionTransportState[m.id] || typeof state.sessionTransportState[m.id] !== 'object') {
           state.sessionTransportState[m.id] = { onDutyTransport: [], transportCounter: 0, observatoryStaff: '', transportSubs: [] };
         }
         const b = state.sessionTransportState[m.id];
-        b.onDutyTransport = normalizeFirebaseList(b.onDutyTransport);
+        let duty = normalizeFirebaseList(b.onDutyTransport);
+        if (validAssistants) duty = duty.filter(x => validAssistants.includes(x));
+        b.onDutyTransport = Array.from(new Set(duty));
         b.transportCounter = Number(b.transportCounter) || 0;
-        b.observatoryStaff = typeof b.observatoryStaff === 'string' ? b.observatoryStaff : '';
-        b.transportSubs = normalizeFirebaseList(b.transportSubs).filter(x => x && x.sub && x.replaced && x.sub !== x.replaced);
+        if (m.id === 'C3_S3') {
+          b.observatoryStaff = (typeof b.observatoryStaff === 'string' && (!validAssistants || validAssistants.includes(b.observatoryStaff))) ? b.observatoryStaff : '';
+          b.transportSubs = normalizeFirebaseList(b.transportSubs).filter(x =>
+            x && x.sub && x.replaced && x.sub !== x.replaced &&
+            (!validAssistants || (validAssistants.includes(x.sub) && validAssistants.includes(x.replaced)))
+          );
+        } else {
+          b.observatoryStaff = '';
+          b.transportSubs = [];
+        }
       });
     }
 
     function commitActiveSessionTransportToMap() {
       ensureSessionTransportMap();
       const sid = getCurrentSessionId();
+      const isAdv = isC3S3AdvancedTransportSession(sid);
       state.sessionTransportState[sid] = {
-        onDutyTransport: Array.isArray(state.onDutyTransport) ? [...state.onDutyTransport] : [],
+        onDutyTransport: Array.isArray(state.onDutyTransport) ? Array.from(new Set(state.onDutyTransport)) : [],
         transportCounter: Number(state.transportCounter) || 0,
-        observatoryStaff: typeof state.observatoryStaff === 'string' ? state.observatoryStaff : '',
-        transportSubs: Array.isArray(state.transportSubs) ? state.transportSubs.map(x => ({ sub: x.sub, replaced: x.replaced })) : []
+        observatoryStaff: isAdv && typeof state.observatoryStaff === 'string' ? state.observatoryStaff : '',
+        transportSubs: isAdv && Array.isArray(state.transportSubs) ? state.transportSubs.map(x => ({ sub: x.sub, replaced: x.replaced })) : []
       };
     }
 
     function syncActiveSessionTransportPointers() {
       ensureSessionTransportMap();
       const sid = getCurrentSessionId();
+      const isAdv = isC3S3AdvancedTransportSession(sid);
       const curBucket = state.sessionTransportState[sid];
       state.onDutyTransport = normalizeFirebaseList(curBucket.onDutyTransport);
       state.transportCounter = Number(curBucket.transportCounter) || 0;
-      state.observatoryStaff = typeof curBucket.observatoryStaff === 'string' ? curBucket.observatoryStaff : '';
-      state.transportSubs = normalizeFirebaseList(curBucket.transportSubs).map(x => ({ sub: x.sub, replaced: x.replaced }));
+      state.observatoryStaff = isAdv && typeof curBucket.observatoryStaff === 'string' ? curBucket.observatoryStaff : '';
+      state.transportSubs = isAdv ? normalizeFirebaseList(curBucket.transportSubs).map(x => ({ sub: x.sub, replaced: x.replaced })) : [];
     }
 
     function setCurrentLocation(loc) {
@@ -1916,7 +2018,8 @@
       syncActiveSessionTransportPointers();
       tvPageIndex = 0;
       tvPageElapsedMs = 0;
-      persistState(true);
+      persistLocalOnly();
+      if (syncChannel) { try { syncChannel.postMessage({ type: 'SYNC_STATE', state }); } catch (e) {} }
       renderWorkspace();
     }
 
@@ -1928,7 +2031,8 @@
       syncActiveSessionTransportPointers();
       tvPageIndex = 0;
       tvPageElapsedMs = 0;
-      persistState(true);
+      persistLocalOnly();
+      if (syncChannel) { try { syncChannel.postMessage({ type: 'SYNC_STATE', state }); } catch (e) {} }
       renderWorkspace();
     }
     function createDefaultSettings() {
@@ -1991,7 +2095,21 @@
     let mobileStaffSelected = [];
     let therapistFilter = 'ALL';
     let reportTherapistFilter = 'ALL';
-    let pcSortMode = 'clinical';
+    const PC_SORT_MODE_KEY = IS_TRIAL_SANDBOX ? 'rehab_gym_pc_sort_sandbox' : 'rehab_gym_pc_sort_v1';
+    let pcSortMode = (() => {
+      try {
+        const saved = localStorage.getItem(PC_SORT_MODE_KEY);
+        if (['unassigned_first', 'custom', 'clinical', 'transport'].includes(saved)) return saved;
+      } catch (e) {}
+      return 'unassigned_first';
+    })();
+    let dragPcPtId = null;
+
+    function setPcSortMode(mode) {
+      pcSortMode = mode;
+      try { localStorage.setItem(PC_SORT_MODE_KEY, mode); } catch (e) {}
+      renderWorkspace();
+    }
     let openTransportPickerPtId = null;
     let showDutyDrawer = false;
     let currentSettingsTab = 'people';
@@ -2139,7 +2257,8 @@
     let isPushInFlight = false;
     let needsAnotherPush = false;
     let lastSyncedSettingsJson = '';
-    let lastSyncedTransportJson = '';
+    let lastSyncedMetaTransportJson = '';
+    let lastSyncedSessionTransportJson = {};
     let lastSyncedPatientsJson = '';
     const localDueAlertedIds = new Set();
     const localCriticalAlertedIds = new Set();
@@ -2327,8 +2446,19 @@
         ? (localPt._clearEncName ? null : (localPt.encFullName || remotePt.encFullName))
         : (remotePt.encFullName || localPt.encFullName)) || null;
 
+      const lNoteUpd = Number(localPt._dailyPostNoteUpdatedAt) || 0;
+      const rNoteUpd = Number(remotePt._dailyPostNoteUpdatedAt) || 0;
+      let mergedDailyPostNote = '';
+      if (lNoteUpd > rNoteUpd) mergedDailyPostNote = localPt.dailyPostNote || '';
+      else if (rNoteUpd > lNoteUpd) mergedDailyPostNote = remotePt.dailyPostNote || '';
+      else mergedDailyPostNote = (preferMeta === 'local'
+        ? (localPt.dailyPostNote !== undefined ? localPt.dailyPostNote : (remotePt.dailyPostNote || ''))
+        : (remotePt.dailyPostNote !== undefined ? remotePt.dailyPostNote : (localPt.dailyPostNote || '')));
+
       return Object.assign({}, base, {
         ...(encObj ? { encFullName: encObj } : {}),
+        dailyPostNote: mergedDailyPostNote,
+        _dailyPostNoteUpdatedAt: Math.max(lNoteUpd, rNoteUpd),
         _prescriptionUpdatedAt: Math.max(lPresc, rPresc),
         _lastSessionResetAt: Math.max(lResetSeen, rResetSeen, resetAt),
         _deletedLogIds: mergedDeletedLogs,
@@ -2362,6 +2492,8 @@
     function getSyncableSettingsSnapshot() {
       const s = Object.assign({}, state.settings);
       delete s.firebaseConfigText;
+      // 各裝置目前瀏覽的場地／節數保持本機獨立，避免不同病房電腦互相搶切畫面
+      delete s.currentSessionId;
       return sanitizeForFirebase(s);
     }
 
@@ -2370,10 +2502,6 @@
       return sanitizeForFirebase({
         date: state.date || todayISO(),
         tvPageSize: Number(state.tvPageSize) || 0,
-        onDutyTransport: Array.isArray(state.onDutyTransport) ? state.onDutyTransport : [],
-        observatoryStaff: typeof state.observatoryStaff === 'string' ? state.observatoryStaff : '',
-        transportSubs: Array.isArray(state.transportSubs) ? state.transportSubs : [],
-        transportCounter: Number(state.transportCounter) || 0,
         sessionTransportState: state.sessionTransportState || {}
       });
     }
@@ -2381,7 +2509,12 @@
     function recordSyncedLayerSnapshots(syncPatientsList) {
       try {
         lastSyncedSettingsJson = JSON.stringify(getSyncableSettingsSnapshot());
-        lastSyncedTransportJson = JSON.stringify(getTransportBundleSnapshot());
+        const tb = getTransportBundleSnapshot();
+        lastSyncedMetaTransportJson = JSON.stringify({ date: tb.date, tvPageSize: tb.tvPageSize });
+        lastSyncedSessionTransportJson = {};
+        GYM_SESSION_CATALOG.forEach(m => {
+          lastSyncedSessionTransportJson[m.id] = JSON.stringify((tb.sessionTransportState && tb.sessionTransportState[m.id]) || {});
+        });
         if (syncPatientsList !== undefined) {
           lastSyncedPatientsJson = JSON.stringify(sanitizeForFirebase(syncPatientsList));
         }
@@ -2505,9 +2638,14 @@
             return;
           }
 
+          let needsOneTimeExLibSyncPush = false;
           isApplyingRemoteUpdate = true;
           try {
             await mergeRemoteStateAsync(remote, isFirstSync, hasPendingOfflineChanges);
+            if (!state.settings._exLibSyncedFromC3S3V46) {
+              syncAllSessionsFromC3S3ExerciseLib(state);
+              needsOneTimeExLibSyncPush = true;
+            }
             persistLocalOnly();
             renderWorkspace();
             if (document.getElementById('settingsModal')?.classList.contains('open')) {
@@ -2521,8 +2659,11 @@
             isApplyingRemoteUpdate = false;
           }
 
-          // 若開頁前或離線期間本機確有未上傳操作，合併完成後立即補送
-          if (hasPendingOfflineChanges && !isPushInFlight) {
+          // 若剛完成以 C3 第 3 節運動庫為基準的一次性同步，立即寫回雲端讓所有節數同步生效
+          if (needsOneTimeExLibSyncPush && !isPushInFlight) {
+            await pushStateToFirebase(true);
+            showToast('☁️ 已以現時 C3 第 3 節運動庫為基準重新同步全部節數（往後僅第 2、3 節同步，其餘獨立）');
+          } else if (hasPendingOfflineChanges && !isPushInFlight) {
             pushStateToFirebase(true);
           }
         }, (err) => {
@@ -2574,6 +2715,8 @@
           riskPacemaker: Boolean(pt.riskPacemaker),
           specialNote: pt.specialNote || '',
           showNoteOnTv: Boolean(pt.showNoteOnTv),
+          dailyPostNote: pt.dailyPostNote || '',
+          _dailyPostNoteUpdatedAt: Number(pt._dailyPostNoteUpdatedAt) || 0,
           attendance: pt.attendance || 'present',
           transportOrder: pt.transportOrder || null,
           transportStaff: pt.transportStaff || '',
@@ -2581,6 +2724,8 @@
           walkLogs: normalizeFirebaseList(pt.walkLogs),
           bpLogs: normalizeFirebaseList(pt.bpLogs),
           exercises: normalizeFirebaseList(pt.exercises),
+          ...(typeof pt._pcOrder === 'number' && isFinite(pt._pcOrder) ? { _pcOrder: pt._pcOrder } : {}),
+          ...(pt._manualExOrder ? { _manualExOrder: true } : {}),
           _prescriptionUpdatedAt: Number(pt._prescriptionUpdatedAt) || 0,
           _lastSessionResetAt: Number(pt._lastSessionResetAt) || 0,
           _deletedLogIds: (pt._deletedLogIds && typeof pt._deletedLogIds === 'object') ? pt._deletedLogIds : {}
@@ -2614,15 +2759,23 @@
         const syncPatients = await buildSyncPatientsArray();
 
         const settingsJson = JSON.stringify(syncableSettings);
-        const transportJson = JSON.stringify(transportBundle);
+        const metaTransportJson = JSON.stringify({ date: transportBundle.date, tvPageSize: transportBundle.tvPageSize });
         const patientsJson = JSON.stringify(syncPatients);
 
         const skipSettings = Boolean(opts && opts.skipSettings);
         const settingsChanged = skipSettings ? false : (forceAll || !lastSyncedSettingsJson || settingsJson !== lastSyncedSettingsJson);
-        const transportChanged = forceAll || !lastSyncedTransportJson || transportJson !== lastSyncedTransportJson;
+        const metaTransportChanged = forceAll || !lastSyncedMetaTransportJson || metaTransportJson !== lastSyncedMetaTransportJson;
+
+        const changedSessionIds = [];
+        GYM_SESSION_CATALOG.forEach(m => {
+          const sJson = JSON.stringify((transportBundle.sessionTransportState && transportBundle.sessionTransportState[m.id]) || {});
+          if (forceAll || !lastSyncedSessionTransportJson[m.id] || sJson !== lastSyncedSessionTransportJson[m.id]) {
+            changedSessionIds.push(m.id);
+          }
+        });
         const patientsChanged = forceAll || !lastSyncedPatientsJson || patientsJson !== lastSyncedPatientsJson;
 
-        if (!settingsChanged && !transportChanged && !patientsChanged) {
+        if (!settingsChanged && !metaTransportChanged && changedSessionIds.length === 0 && !patientsChanged) {
           hasDirtyUnpushedChanges = false;
           hasPendingOfflineChanges = false;
           return;
@@ -2647,22 +2800,21 @@
           }
         }
 
-        // 第 2 步：以 fbRef.update() 只更新有變動的設定／接送／元資料欄位（絕不覆蓋 reset_backups）
+        // 第 2 步：以 fbRef.update() 按子路徑局部更新（每個病房／節數的助理獨立寫入自己的子路徑，絕不互相覆寫，絕不碰 reset_backups）
         const patch = {
           updatedAt: now,
           _lastWriteNonce: writeNonce,
           _lastWriterId: CLIENT_INSTANCE_ID
         };
         if (settingsChanged) patch.settings = syncableSettings;
-        if (transportChanged) {
+        if (metaTransportChanged) {
           patch.date = transportBundle.date;
           patch.tvPageSize = transportBundle.tvPageSize;
-          patch.onDutyTransport = transportBundle.onDutyTransport;
-          patch.observatoryStaff = transportBundle.observatoryStaff;
-          patch.transportSubs = transportBundle.transportSubs;
-          patch.transportCounter = transportBundle.transportCounter;
-          patch.sessionTransportState = transportBundle.sessionTransportState;
         }
+        changedSessionIds.forEach(sid => {
+          patch[`sessionTransportState/${sid}`] = (transportBundle.sessionTransportState && transportBundle.sessionTransportState[sid])
+            || { onDutyTransport: [], transportCounter: 0, observatoryStaff: '', transportSubs: [] };
+        });
         if (patientsChanged) {
           patch.deletedPatientIds = cleanDeletedPatients;
           patch.sessionResetAt = cleanSessionResetAt;
@@ -2674,7 +2826,10 @@
         state._lastUpdatedAt = now;
         if (skipSettings) {
           try {
-            lastSyncedTransportJson = transportJson;
+            lastSyncedMetaTransportJson = metaTransportJson;
+            changedSessionIds.forEach(sid => {
+              lastSyncedSessionTransportJson[sid] = JSON.stringify((transportBundle.sessionTransportState && transportBundle.sessionTransportState[sid]) || {});
+            });
             lastSyncedPatientsJson = JSON.stringify(sanitizeForFirebase(committedPatients));
           } catch (e) {}
         } else {
@@ -2718,26 +2873,42 @@
       if (remote.settings && typeof remote.settings === 'object') {
         const keepFbCfg = state.settings.firebaseConfigText;
         const keepRoomId = state.settings.firebaseRoomId;
+        const keepLocalSessionId = state.settings.currentSessionId;
         state.settings = Object.assign({}, createDefaultSettings(), remote.settings, {
           firebaseConfigText: keepFbCfg,
-          firebaseRoomId: keepRoomId
+          firebaseRoomId: keepRoomId,
+          currentSessionId: keepLocalSessionId || remote.settings.currentSessionId || 'C3_S2'
         });
       }
 
       if (remote.sessionTransportState && typeof remote.sessionTransportState === 'object') {
-        state.sessionTransportState = JSON.parse(JSON.stringify(remote.sessionTransportState));
+        ensureSessionTransportMap();
+        GYM_SESSION_CATALOG.forEach(m => {
+          const rb = remote.sessionTransportState[m.id];
+          if (rb && typeof rb === 'object') {
+            state.sessionTransportState[m.id] = {
+              onDutyTransport: normalizeFirebaseList(rb.onDutyTransport),
+              transportCounter: Number(rb.transportCounter) || 0,
+              observatoryStaff: m.id === 'C3_S3' && typeof rb.observatoryStaff === 'string' ? rb.observatoryStaff : '',
+              transportSubs: m.id === 'C3_S3'
+                ? normalizeFirebaseList(rb.transportSubs).filter(x => x && x.sub && x.replaced && x.sub !== x.replaced)
+                : []
+            };
+          } else {
+            state.sessionTransportState[m.id] = { onDutyTransport: [], transportCounter: 0, observatoryStaff: '', transportSubs: [] };
+          }
+        });
         syncActiveSessionTransportPointers();
-      } else {
-        state.onDutyTransport = normalizeFirebaseList(remote.onDutyTransport);
-        state.observatoryStaff = typeof remote.observatoryStaff === 'string' ? remote.observatoryStaff : '';
-        state.transportSubs = normalizeFirebaseList(remote.transportSubs).filter(x => x && x.sub && x.replaced);
-        if (remote.transportCounter !== undefined) state.transportCounter = Number(remote.transportCounter) || 0;
-        commitActiveSessionTransportToMap();
-      }
-      // 若目前節的 bucket 為空但頂層 remote.onDutyTransport 有值（相容舊資料），補上
-      if ((!state.onDutyTransport || state.onDutyTransport.length === 0) && Array.isArray(remote.onDutyTransport) && remote.onDutyTransport.length > 0) {
-        state.onDutyTransport = [...remote.onDutyTransport];
-        commitActiveSessionTransportToMap();
+      } else if (Array.isArray(remote.onDutyTransport)) {
+        // 僅相容極早期無 sessionTransportState 的舊資料，只套用至 C3_S3，不影響其他場地／節數
+        ensureSessionTransportMap();
+        state.sessionTransportState['C3_S3'] = {
+          onDutyTransport: normalizeFirebaseList(remote.onDutyTransport),
+          transportCounter: Number(remote.transportCounter) || 0,
+          observatoryStaff: typeof remote.observatoryStaff === 'string' ? remote.observatoryStaff : '',
+          transportSubs: normalizeFirebaseList(remote.transportSubs).filter(x => x && x.sub && x.replaced && x.sub !== x.replaced)
+        };
+        syncActiveSessionTransportPointers();
       }
 
       const namePass = getCloudEncryptionPassword();
@@ -2790,7 +2961,9 @@
           bpLogs: normalizeFirebaseList(chosenPt.bpLogs),
           exercises: normalizeFirebaseList(chosenPt.exercises),
           specialNote: chosenPt.specialNote !== undefined ? chosenPt.specialNote : (lp ? lp.specialNote : ''),
-          showNoteOnTv: chosenPt.showNoteOnTv !== undefined ? Boolean(chosenPt.showNoteOnTv) : (lp ? lp.showNoteOnTv : false)
+          showNoteOnTv: chosenPt.showNoteOnTv !== undefined ? Boolean(chosenPt.showNoteOnTv) : (lp ? lp.showNoteOnTv : false),
+          dailyPostNote: chosenPt.dailyPostNote !== undefined ? String(chosenPt.dailyPostNote) : '',
+          _dailyPostNoteUpdatedAt: Number(chosenPt._dailyPostNoteUpdatedAt) || 0
         });
       }));
 
@@ -3022,53 +3195,88 @@
       renderSettingsTabContent();
     }
 
+    function syncAllSessionsFromC3S3ExerciseLib(targetState = state) {
+      if (!targetState || !targetState.settings) return;
+      const prevState = state;
+      state = targetState;
+      ensureSessionExerciseConfigs();
+      const cfgMap = targetState.settings.sessionExerciseConfigs;
+
+      // 以現時 C3 第 3 節（C3_L2_SHARED，若舊資料另有 C3_S3 鍵則優先取用）為基準
+      const baseCfg = (cfgMap['C3_S3'] && Array.isArray(cfgMap['C3_S3'].items) && cfgMap['C3_S3'].items.length)
+        ? cfgMap['C3_S3']
+        : ((cfgMap['C3_L2_SHARED'] && Array.isArray(cfgMap['C3_L2_SHARED'].items) && cfgMap['C3_L2_SHARED'].items.length)
+          ? cfgMap['C3_L2_SHARED']
+          : {
+              items: (Array.isArray(targetState.settings.exerciseLibrary) && targetState.settings.exerciseLibrary.length)
+                ? targetState.settings.exerciseLibrary
+                : createDefaultExerciseLibrary(),
+              docMap: Object.assign({}, EX_EN_DICT)
+            });
+
+      const baseItems = baseCfg.items.map(it => Object.assign({}, it));
+      const baseDocMap = Object.assign({}, EX_EN_DICT, baseCfg.docMap || {});
+
+      ['C3_L2_SHARED', 'C3_S1', 'C3_S4', 'L5_PM'].forEach(k => {
+        cfgMap[k] = {
+          items: baseItems.map(it => Object.assign({}, it, { id: k === 'C3_L2_SHARED' ? (it.id || uid('lib')) : uid('lib') })),
+          docMap: Object.assign({}, baseDocMap)
+        };
+      });
+      if (cfgMap['C3_S3']) delete cfgMap['C3_S3'];
+
+      targetState.settings.exerciseLibrary = cfgMap['C3_L2_SHARED'].items.map(x => Object.assign({}, x));
+      Object.assign(EX_EN_DICT, baseDocMap);
+      targetState.settings.exerciseEditSyncAll = false;
+      targetState.settings._exLibSyncedFromC3S3V46 = true;
+      state = prevState;
+    }
+
+    function confirmResyncAllExercisesFromC3S3() {
+      openConfirm(
+        '🔄 以 C3 第 3 節運動庫重新同步所有節數',
+        `<div style="line-height:1.6;">
+          將會把現時 <strong>C3 第 3 節（與第 2 節共用）</strong> 的所有運動項目與英文 Documentation 完整複製覆蓋至 <strong>C3 第 1 節、C3 第 4 節及 L5 PM Gym</strong>。<br/><br/>
+          完成後，往後更改運動庫時<strong>只會讓 C3 第 2 節及第 3 節互相同步，其餘節數全部保持獨立</strong>。確定執行？
+        </div>`,
+        '確認重新同步',
+        '#0f766e',
+        () => {
+          syncAllSessionsFromC3S3ExerciseLib(state);
+          persistState(true);
+          renderSettingsTabContent();
+          showToast('✅ 已以 C3 第 3 節運動庫為基準重新同步所有節數！');
+        }
+      );
+    }
+
     function promptDeleteLibraryExercise(poolKey, itemId, itemName, origIdx) {
       const curMeta = getSessionMeta(getCurrentSessionId());
       const isSharedL2 = poolKey === 'C3_L2_SHARED';
-      const scopeLabel = isSharedL2 ? 'C3 第 2 節 與 第 3 節' : `${curMeta.location} ${curMeta.shortLabel}`;
-      const safeName = esc(itemName);
-      const safeId = esc(itemId);
+      const scopeLabel = isSharedL2
+        ? 'C3 第 2 節 與 第 3 節（兩節同步，不影響其他節數）'
+        : `${curMeta.location} ${curMeta.shortLabel}（僅此節獨立，不影響其他節數）`;
 
-      document.getElementById('confirmTitle').textContent = `🗑️ 刪除運動項目：${itemName}`;
-      document.getElementById('confirmBody').innerHTML = `
-        <div style="display:flex; flex-direction:column; gap:10px;">
-          <div>請選擇刪除「<strong>${safeName}</strong>」的適用範圍：</div>
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            <button type="button" class="btn-primary" style="justify-content:center; padding:9px 12px; background:#0f4c81;"
-                    onclick="executeDeleteLibraryExercise('${poolKey}', '${safeId}', '${safeName}', ${origIdx}, false)">
-              ✂️ 僅刪除此節（${esc(scopeLabel)}）
-            </button>
-            <button type="button" class="btn-primary" style="justify-content:center; padding:9px 12px; background:#dc2626;"
-                    onclick="executeDeleteLibraryExercise('${poolKey}', '${safeId}', '${safeName}', ${origIdx}, true)">
-              🔗 全部同步刪除（所有場地與節數一併移除）
-            </button>
-          </div>
-        </div>
-      `;
-      const okBtn = document.getElementById('confirmOkBtn');
-      okBtn.style.display = 'none';
-      openModal('confirmModal');
+      openConfirm(
+        `🗑️ 刪除運動項目：${itemName}`,
+        `確定從 <strong>${esc(scopeLabel)}</strong> 刪除「<strong>${esc(itemName)}</strong>」？`,
+        '確認刪除',
+        '#dc2626',
+        () => executeDeleteLibraryExercise(poolKey, itemId, itemName, origIdx)
+      );
     }
 
-    function executeDeleteLibraryExercise(poolKey, itemId, itemName, origIdx, syncAllDelete) {
-      const okBtn = document.getElementById('confirmOkBtn');
-      if (okBtn) okBtn.style.display = '';
-      closeModal('confirmModal');
-
+    function executeDeleteLibraryExercise(poolKey, itemId, itemName, origIdx) {
       ensureSessionExerciseConfigs();
-      const targetKeys = syncAllDelete ? Object.keys(state.settings.sessionExerciseConfigs) : [poolKey];
-      targetKeys.forEach(k => {
-        const cfg = state.settings.sessionExerciseConfigs[k];
-        if (!cfg || !Array.isArray(cfg.items)) return;
+      const cfg = state.settings.sessionExerciseConfigs[poolKey];
+      if (cfg && Array.isArray(cfg.items)) {
         let idx = cfg.items.findIndex(x => x.id === itemId);
         if (idx === -1) idx = cfg.items.findIndex(x => String(x.name || '').trim() === String(itemName || '').trim());
-        if (idx === -1 && k === poolKey && cfg.items[origIdx]) idx = origIdx;
-        if (idx !== -1) {
-          cfg.items.splice(idx, 1);
-        }
-      });
+        if (idx === -1 && cfg.items[origIdx]) idx = origIdx;
+        if (idx !== -1) cfg.items.splice(idx, 1);
+      }
 
-      if (poolKey === 'C3_L2_SHARED' || syncAllDelete) {
+      if (poolKey === 'C3_L2_SHARED') {
         const l2Cfg = state.settings.sessionExerciseConfigs['C3_L2_SHARED'];
         if (l2Cfg && Array.isArray(l2Cfg.items)) {
           state.settings.exerciseLibrary = l2Cfg.items.map(x => Object.assign({}, x));
@@ -3076,22 +3284,20 @@
       }
       persistState(true);
       renderSettingsTabContent();
-      showToast(syncAllDelete ? `🔗 已從所有節數同步刪除「${itemName}」` : `✂️ 已僅從此節刪除「${itemName}」`);
+      showToast(poolKey === 'C3_L2_SHARED'
+        ? `🔗 已同步從 C3 第 2 節及第 3 節刪除「${itemName}」（其他節數不受影響）`
+        : `✂️ 已僅從本節刪除「${itemName}」（其他節數不受影響）`);
     }
 
     function applySessionExerciseChange(sourceKey, mutatorFn) {
+      // 嚴格規則：只有 C3 第 2 節及第 3 節（C3_L2_SHARED）互相同步，其餘節數（C3_S1、C3_S4、L5_PM）全部獨立
       ensureSessionExerciseConfigs();
-      const syncAll = Boolean(state.settings.exerciseEditSyncAll);
-      const allKeys = Object.keys(state.settings.sessionExerciseConfigs);
-      const targetKeys = syncAll ? allKeys : [sourceKey];
+      state.settings.exerciseEditSyncAll = false;
+      const cfg = state.settings.sessionExerciseConfigs[sourceKey];
+      if (!cfg) return;
+      mutatorFn(cfg, sourceKey);
 
-      targetKeys.forEach(k => {
-        const cfg = state.settings.sessionExerciseConfigs[k];
-        if (!cfg) return;
-        mutatorFn(cfg, k);
-      });
-
-      if (sourceKey === 'C3_L2_SHARED' || syncAll) {
+      if (sourceKey === 'C3_L2_SHARED') {
         const l2Cfg = state.settings.sessionExerciseConfigs['C3_L2_SHARED'];
         if (l2Cfg && Array.isArray(l2Cfg.items)) {
           state.settings.exerciseLibrary = l2Cfg.items.map(x => Object.assign({}, x));
@@ -3101,19 +3307,6 @@
         }
       }
       persistState(true);
-    }
-
-    function setExerciseSyncMode(isAllSync) {
-      state.settings.exerciseEditSyncAll = Boolean(isAllSync);
-      persistState(true);
-      renderWorkspace();
-      if (document.getElementById('settingsModal')?.classList.contains('open')) {
-        renderSettingsTabContent();
-      }
-      if (document.getElementById('patientModal')?.classList.contains('open')) {
-        renderPrescriptionMatrix();
-      }
-      showToast(isAllSync ? '🔗 已切換為「全部同步」（修改將同步至所有場地與節數）' : '✂️ 已切換為「個別更改」（各節獨立，C3 第 2、3 節共用）');
     }
 
     function registerSessionExerciseAndDoc(sessionId, name, category, plannedMin, docText) {
@@ -3409,6 +3602,7 @@
         }
         if (!Array.isArray(pt.aidExtras)) pt.aidExtras = [];
         if (!Array.isArray(pt.transportExtras)) pt.transportExtras = [];
+        if (typeof pt.dailyPostNote !== 'string') pt.dailyPostNote = '';
         if (!Array.isArray(pt.walkLogs)) pt.walkLogs = [];
         if (!Array.isArray(pt.bpLogs)) pt.bpLogs = [];
         if (!Array.isArray(pt.exercises)) pt.exercises = [];
@@ -3441,6 +3635,11 @@
           }
           state = ensureStateIntegrity(parsed);
           state._lastUpdatedAt = 0;
+          syncActiveSessionTransportPointers();
+          if (!parseFirebaseConfig(state.settings.firebaseConfigText) && !state.settings._exLibSyncedFromC3S3V46) {
+            syncAllSessionsFromC3S3ExerciseLib(state);
+            persistLocalOnly();
+          }
           return;
         }
       } catch (e) {}
@@ -3449,6 +3648,7 @@
       if (IS_TRIAL_SANDBOX && (!Array.isArray(state.patients) || state.patients.length === 0)) {
         state = ensureStateIntegrity(createInitialState());
       }
+      syncActiveSessionTransportPointers();
       persistLocalOnly();
     }
 
@@ -3574,8 +3774,71 @@
       });
     }
 
+    function comparePatientCustomOrder(a, b) {
+      const oa = (typeof a._pcOrder === 'number' && isFinite(a._pcOrder)) ? a._pcOrder : null;
+      const ob = (typeof b._pcOrder === 'number' && isFinite(b._pcOrder)) ? b._pcOrder : null;
+      if (oa !== null && ob !== null && oa !== ob) return oa - ob;
+      if (oa !== null && ob === null) return -1;
+      if (oa === null && ob !== null) return 1;
+      return bedNumeric(a.bed) - bedNumeric(b.bed);
+    }
+
+    function getSessionPresentPatientsInCustomOrder(filterTherapist = 'ALL') {
+      return state.patients
+        .filter(pt => isPatientInSelectedSession(pt) && pt.attendance === 'present' && (filterTherapist === 'ALL' || pt.therapist === filterTherapist))
+        .slice()
+        .sort(comparePatientCustomOrder);
+    }
+
+    function commitSessionCustomPatientOrder(orderedPts) {
+      const now = Date.now();
+      orderedPts.forEach((pt, idx) => {
+        pt._pcOrder = (idx + 1) * 10;
+        pt._prescriptionUpdatedAt = now;
+      });
+      persistState(true, { skipSettings: true });
+      renderWorkspace();
+    }
+
+    function movePcPatientOrder(ptId, delta) {
+      const list = getSessionPresentPatientsInCustomOrder('ALL');
+      const idx = list.findIndex(p => p.id === ptId);
+      if (idx === -1) return;
+      const target = idx + delta;
+      if (target < 0 || target >= list.length) return;
+      const [moved] = list.splice(idx, 1);
+      list.splice(target, 0, moved);
+      commitSessionCustomPatientOrder(list);
+      showToast(`↕️ 已調整 ${moved.bed}號床顯示次序`);
+    }
+
+    function dropPcPatientOrder(targetPtId) {
+      if (!dragPcPtId || dragPcPtId === targetPtId) {
+        dragPcPtId = null;
+        return;
+      }
+      const list = getSessionPresentPatientsInCustomOrder('ALL');
+      const fromIdx = list.findIndex(p => p.id === dragPcPtId);
+      const toIdx = list.findIndex(p => p.id === targetPtId);
+      dragPcPtId = null;
+      if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      commitSessionCustomPatientOrder(list);
+      showToast(`↕️ 已調整 ${moved.bed}號床顯示次序`);
+    }
+
+    function resetCustomPatientOrderByBed() {
+      const list = state.patients
+        .filter(pt => isPatientInSelectedSession(pt) && pt.attendance === 'present')
+        .slice()
+        .sort((a, b) => bedNumeric(a.bed) - bedNumeric(b.bed));
+      commitSessionCustomPatientOrder(list);
+      showToast('🔢 已將本節指定順序重設為床號由小到大');
+    }
+
     function categorizePatients(filterTherapist = 'ALL') {
-      const waiting = [], active = [], done = [], inactive = [];
+      const unassigned = [], waiting = [], active = [], done = [], inactive = [];
       state.patients.forEach(pt => {
         if (!isPatientInSelectedSession(pt)) return;
         if (filterTherapist !== 'ALL' && pt.therapist !== filterTherapist) return;
@@ -3585,35 +3848,69 @@
         const runningEx = todayEx.filter(ex => ex.status === 'running' || ex.status === 'paused');
         const pendingEx = todayEx.filter(ex => ex.status === 'pending');
 
-        if (runningEx.length > 0) {
+        if (todayEx.length === 0) {
+          unassigned.push(pt);
+          waiting.push(pt);
+        } else if (runningEx.length > 0) {
           let minRem = Infinity;
           runningEx.forEach(ex => {
             const m = computeExMetrics(ex, pt);
             if (m.isCountdown && m.remainingSec < minRem) minRem = m.remainingSec;
           });
           active.push({ pt, key: minRem });
-        } else if (pendingEx.length > 0 || todayEx.length === 0) {
+        } else if (pendingEx.length > 0) {
           waiting.push(pt);
         } else {
           done.push(pt);
         }
       });
+
+      const waitingWithEx = waiting.filter(pt => pt.exercises.filter(ex => isScheduledToday(ex.schedule)).length > 0);
       if (pcSortMode === 'transport') {
         const trSort = (a, b) => {
           const oa = a.transportOrder || 9999;
           const ob = b.transportOrder || 9999;
           return oa !== ob ? oa - ob : bedNumeric(a.bed) - bedNumeric(b.bed);
         };
+        unassigned.sort(trSort);
         waiting.sort(trSort);
+        waitingWithEx.sort(trSort);
         active.sort((a, b) => trSort(a.pt, b.pt));
         done.sort(trSort);
+      } else if (pcSortMode === 'unassigned_first') {
+        unassigned.sort(comparePatientCustomOrder);
+        waitingWithEx.sort((a, b) => {
+          const aStarted = hasAnyExerciseStarted(a) ? 1 : 0;
+          const bStarted = hasAnyExerciseStarted(b) ? 1 : 0;
+          if (aStarted !== bStarted) return aStarted - bStarted;
+          return comparePatientCustomOrder(a, b);
+        });
+        waiting.sort((a, b) => {
+          const aEmpty = a.exercises.filter(ex => isScheduledToday(ex.schedule)).length === 0 ? 0 : 1;
+          const bEmpty = b.exercises.filter(ex => isScheduledToday(ex.schedule)).length === 0 ? 0 : 1;
+          if (aEmpty !== bEmpty) return aEmpty - bEmpty;
+          return comparePatientCustomOrder(a, b);
+        });
+        active.sort((a, b) => a.key - b.key);
+        done.sort(comparePatientCustomOrder);
       } else {
+        unassigned.sort(comparePatientCustomOrder);
         waiting.sort((a, b) => bedNumeric(a.bed) - bedNumeric(b.bed));
+        waitingWithEx.sort((a, b) => bedNumeric(a.bed) - bedNumeric(b.bed));
         active.sort((a, b) => a.key - b.key);
         done.sort((a, b) => bedNumeric(a.bed) - bedNumeric(b.bed));
       }
       inactive.sort((a, b) => bedNumeric(a.bed) - bedNumeric(b.bed));
-      return { waiting, active: active.map(x => x.pt), done, inactive };
+      const allPresentCustom = getSessionPresentPatientsInCustomOrder(filterTherapist);
+      return {
+        unassigned,
+        waiting,
+        waitingWithEx,
+        active: active.map(x => x.pt),
+        done,
+        inactive,
+        allPresentCustom
+      };
     }
 
     function isPatientDueOrOvertime(pt) {
@@ -4026,6 +4323,14 @@
                   onclick="openWalkModal('${pt.id}')">
             <span>🚶 步行訓練 (${esc(pt.aid)} · ${esc(pt.assist)})</span>
             <span>${walkDone ? `✓ 已行 ${totalWalkDist}m (＋加記)` : '＋ 記錄步行'}</span>
+          </button>
+
+          <button type="button" class="m-postnote-btn ${pt.dailyPostNote && pt.dailyPostNote.trim() ? 'has-note' : ''}" onclick="openDailyNoteModal('${pt.id}')">
+            <div style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+              <span>📝 每天運動後備註／特別事件</span>
+              <span style="font-size:14px;">${pt.dailyPostNote && pt.dailyPostNote.trim() ? '✓ 已填 (點此修改)' : '＋ 記錄事件'}</span>
+            </div>
+            ${pt.dailyPostNote && pt.dailyPostNote.trim() ? `<div style="font-size:13.5px; font-weight:700; opacity:0.95; white-space:pre-wrap;">${esc(pt.dailyPostNote.trim())}</div>` : ''}
           </button>
 
           <button type="button" class="m-add-ex-btn" onclick="openMobileAddExModal('${pt.id}')">
@@ -4455,10 +4760,23 @@
     }
 
     function renderPCConsole() {
+      const curSid = getCurrentSessionId();
+      const curMeta = getSessionMeta(curSid);
+      const isAdvTransport = isC3S3AdvancedTransportSession(curSid);
       const therapists = Array.from(new Set([...state.settings.therapists, ...state.patients.map(p => p.therapist).filter(Boolean)]));
       const groups = categorizePatients(therapistFilter);
       const sessionPts = state.patients.filter(p => isPatientInSelectedSession(p));
-      const orderedEntries = computeEffectiveTransportOrder();
+      const allAssistants = state.settings.assistants || [];
+
+      const orderedEntries = isAdvTransport
+        ? computeEffectiveTransportOrder()
+        : allAssistants.filter(ch => state.onDutyTransport.includes(ch)).map((ch, idx) => ({
+            staff: ch,
+            replaced: '',
+            origSlot: idx + 1,
+            roles: [],
+            maxCount: Infinity
+          }));
       const dutyList = orderedEntries.map(e => e.staff);
       const trCounts = {};
       dutyList.forEach(s => { trCounts[s] = 0; });
@@ -4467,17 +4785,16 @@
       const eligibleForMin = orderedEntries.filter(e => (trCounts[e.staff] || 0) < e.maxCount);
       const minTr = eligibleForMin.length ? Math.min(...eligibleForMin.map(e => trCounts[e.staff] || 0)) : 0;
 
-      const allAssistants = state.settings.assistants || [];
-      const lokomat = state.settings.lokomatStaff || '';
-      const tuoNiu = state.settings.tuoNiuStaff || '';
-      const obs = state.observatoryStaff || '';
-      const activeSubs = Array.isArray(state.transportSubs) ? state.transportSubs : [];
+      const lokomat = isAdvTransport ? (state.settings.lokomatStaff || '') : '';
+      const tuoNiu = isAdvTransport ? (state.settings.tuoNiuStaff || '') : '';
+      const obs = isAdvTransport ? (state.observatoryStaff || '') : '';
+      const activeSubs = isAdvTransport && Array.isArray(state.transportSubs) ? state.transportSubs : [];
 
-      const renderGroup = (title, badgeCls, list, isDone = false, isInactive = false) => {
+      const renderGroup = (title, badgeCls, list, isDone = false, isInactive = false, allowCustomOrder = false) => {
         if (!list.length) return '';
         return `
           <div class="band-header"><span>${title}</span><span class="band-count ${badgeCls}">${list.length} 位</span></div>
-          ${list.map(pt => renderPCPatientCard(pt, isDone, isInactive)).join('')}
+          ${list.map((pt, idx) => renderPCPatientCard(pt, isDone, isInactive, allowCustomOrder, idx, list.length)).join('')}
         `;
       };
 
@@ -4485,7 +4802,7 @@
         <div class="duty-drawer">
           <div class="duty-section">
             <div class="duty-section-head">
-              <span>① 先點選今日當值助理（已選 ${state.onDutyTransport.length}/${allAssistants.length} 位）</span>
+              <span>${isAdvTransport ? '① 先點選今日當值助理' : `👤 點選「${esc(curMeta.location)} ${esc(curMeta.shortLabel)}」當值助理（各病房／節數獨立，互不影響）`}（已選 ${state.onDutyTransport.length}/${allAssistants.length} 位）</span>
               <div style="display:flex; gap:6px;">
                 <button type="button" class="mini-action-btn" style="padding:5px 10px; font-size:12.5px;" onclick="selectAllAssistantsOnDuty()">全選</button>
                 <button type="button" class="mini-action-btn" style="padding:5px 10px; font-size:12.5px; color:var(--red);" onclick="clearAllAssistantsOnDuty()">全清</button>
@@ -4494,7 +4811,9 @@
             <div class="duty-chip-grid">
               ${allAssistants.map((ch, idx) => {
                 const isOn = state.onDutyTransport.includes(ch);
-                const roleSub = ch === lokomat ? 'Lokomat' : (ch === tuoNiu ? '拖牛' : `#${idx + 1}`);
+                const roleSub = isAdvTransport
+                  ? (ch === lokomat ? 'Lokomat' : (ch === tuoNiu ? '拖牛' : `#${idx + 1}`))
+                  : `#${idx + 1}`;
                 return `
                   <button type="button" class="duty-chip ${isOn ? 'on' : ''}" onclick="toggleAssistantOnDuty('${esc(ch)}')">
                     <span>${isOn ? '✓ ' : ''}${esc(ch)}</span>
@@ -4505,92 +4824,131 @@
             </div>
           </div>
 
-          <div class="duty-section">
-            <div class="duty-section-head">
-              <span>② 再選今日「🔭 天文台」（排首位・只帶 1 位病人・自動排位起點）</span>
-              ${obs ? `<button type="button" class="mini-action-btn" style="color:var(--red);" onclick="setObservatoryStaff('')">清除天文台</button>` : ''}
-            </div>
-            <div class="duty-chip-grid">
-              ${dutyList.length
-                ? dutyList.map(ch => `
-                    <button type="button" class="obs-chip ${obs === ch ? 'on' : ''}" onclick="setObservatoryStaff('${esc(ch)}')">
-                      ${obs === ch ? '🔭 ' : ''}${esc(ch)}
-                    </button>
-                  `).join('')
-                : '<span style="font-size:13px; color:#64748b; font-weight:700;">請先在上方勾選當值助理</span>'}
-            </div>
-          </div>
-
-          <div class="duty-section">
-            <div class="duty-section-head">
-              <span>③ 替假設定（選填：點選誰替代誰，替假人會繼承被替代者的排位順序）</span>
-            </div>
-            <div class="sub-row-controls">
-              <select id="selSubPerson" class="sub-select">
-                <option value="">選擇替假人...</option>
-                ${allAssistants.map(ch => `<option value="${esc(ch)}">${esc(ch)}</option>`).join('')}
-              </select>
-              <span style="font-size:14px; font-weight:900; color:#5b21b6;">替代 →</span>
-              <select id="selReplacedPerson" class="sub-select">
-                <option value="">選擇被替代者...</option>
-                ${allAssistants.map((ch, idx) => `<option value="${esc(ch)}">${esc(ch)} (原排位 #${idx + 1})</option>`).join('')}
-              </select>
-              <button type="button" class="btn-primary" style="padding:8px 14px; font-size:13.5px; background:#7c3aed;" onclick="addTransportSub()">＋ 確認替假</button>
-            </div>
-            ${activeSubs.length ? `
-              <div style="display:flex; flex-wrap:wrap; gap:7px; margin-top:2px;">
-                ${activeSubs.map((item, idx) => {
-                  const slotNum = allAssistants.indexOf(item.replaced) + 1;
-                  return `
-                    <span class="sub-pill">
-                      <span>🔄 <strong>${esc(item.sub)}</strong> 替代 <strong>${esc(item.replaced)}</strong>（佔 #${slotNum} 排位）</span>
-                      <button type="button" class="chip-x" style="background:#ddd6fe; color:#5b21b6;" onclick="removeTransportSub(${idx})">×</button>
-                    </span>
-                  `;
-                }).join('')}
+          ${isAdvTransport ? `
+            <div class="duty-section">
+              <div class="duty-section-head">
+                <span>② 再選今日「🔭 天文台」（排首位・只帶 1 位病人・自動排位起點）</span>
+                ${obs ? `<button type="button" class="mini-action-btn" style="color:var(--red);" onclick="setObservatoryStaff('')">清除天文台</button>` : ''}
               </div>
-            ` : '<span style="font-size:12px; color:#64748b;">目前沒有替假設定</span>'}
-          </div>
+              <div class="duty-chip-grid">
+                ${dutyList.length
+                  ? dutyList.map(ch => `
+                      <button type="button" class="obs-chip ${obs === ch ? 'on' : ''}" onclick="setObservatoryStaff('${esc(ch)}')">
+                        ${obs === ch ? '🔭 ' : ''}${esc(ch)}
+                      </button>
+                    `).join('')
+                  : '<span style="font-size:13px; color:#64748b; font-weight:700;">請先在上方勾選當值助理</span>'}
+              </div>
+            </div>
 
-          <div class="duty-preview-box">
-            <div style="margin-bottom:3px;">📋 <strong>今日自動排位順序預覽</strong>${obs ? `（由天文台「${esc(obs)}」開始）` : '（⚠️ 尚未選定天文台）'}：</div>
-            ${orderedEntries.length
-              ? orderedEntries.map((e, i) => `<span><strong>${i + 1}. ${esc(e.staff)}</strong>${renderRoleMiniTagsHtml(e)}</span>`).join(' → ')
-              : '<span style="color:#64748b;">尚未勾選當值助理</span>'}
-          </div>
+            <div class="duty-section">
+              <div class="duty-section-head">
+                <span>③ 替假設定（選填：點選誰替代誰，替假人會繼承被替代者的排位順序）</span>
+              </div>
+              <div class="sub-row-controls">
+                <select id="selSubPerson" class="sub-select">
+                  <option value="">選擇替假人...</option>
+                  ${allAssistants.map(ch => `<option value="${esc(ch)}">${esc(ch)}</option>`).join('')}
+                </select>
+                <span style="font-size:14px; font-weight:900; color:#5b21b6;">替代 →</span>
+                <select id="selReplacedPerson" class="sub-select">
+                  <option value="">選擇被替代者...</option>
+                  ${allAssistants.map((ch, idx) => `<option value="${esc(ch)}">${esc(ch)} (原排位 #${idx + 1})</option>`).join('')}
+                </select>
+                <button type="button" class="btn-primary" style="padding:8px 14px; font-size:13.5px; background:#7c3aed;" onclick="addTransportSub()">＋ 確認替假</button>
+              </div>
+              ${activeSubs.length ? `
+                <div style="display:flex; flex-wrap:wrap; gap:7px; margin-top:2px;">
+                  ${activeSubs.map((item, idx) => {
+                    const slotNum = allAssistants.indexOf(item.replaced) + 1;
+                    return `
+                      <span class="sub-pill">
+                        <span>🔄 <strong>${esc(item.sub)}</strong> 替代 <strong>${esc(item.replaced)}</strong>（佔 #${slotNum} 排位）</span>
+                        <button type="button" class="chip-x" style="background:#ddd6fe; color:#5b21b6;" onclick="removeTransportSub(${idx})">×</button>
+                      </span>
+                    `;
+                  }).join('')}
+                </div>
+              ` : '<span style="font-size:12px; color:#64748b;">目前沒有替假設定</span>'}
+            </div>
+
+            <div class="duty-preview-box">
+              <div style="margin-bottom:3px;">📋 <strong>C3 第 3 節自動排位順序預覽</strong>${obs ? `（由天文台「${esc(obs)}」開始）` : '（⚠️ 尚未選定天文台）'}：</div>
+              ${orderedEntries.length
+                ? orderedEntries.map((e, i) => `<span><strong>${i + 1}. ${esc(e.staff)}</strong>${renderRoleMiniTagsHtml(e)}</span>`).join(' → ')
+                : '<span style="color:#64748b;">尚未勾選當值助理</span>'}
+            </div>
+          ` : ''}
         </div>
       ` : '';
+
+      const doneIdSet = new Set(groups.done.map(p => p.id));
+      let patientBandsHtml = '';
+      if (pcSortMode === 'custom') {
+        patientBandsHtml = `
+          <div class="pc-order-bar">
+            <span>↕️ 指定順序模式（可拖拉病人卡片或按 ↑ / ↓ 自由排位，運動狀態改變時卡片不跳位）</span>
+            <button type="button" class="mini-action-btn" style="border-color:#0284c7; color:#0369a1;" onclick="resetCustomPatientOrderByBed()">🔢 按床號重排</button>
+          </div>
+          ${groups.allPresentCustom.length ? `
+            <div class="band-header"><span>📋 今日出席病人（指定順序）</span><span class="band-count waiting">${groups.allPresentCustom.length} 位</span></div>
+            ${groups.allPresentCustom.map((pt, idx) => renderPCPatientCard(pt, doneIdSet.has(pt.id), false, true, idx, groups.allPresentCustom.length)).join('')}
+          ` : '<div class="empty-box">目前本節沒有今日出席的病人</div>'}
+          ${renderGroup('⏸ 請假・檢查／出院', 'inactive', groups.inactive, false, true, false)}
+        `;
+      } else if (pcSortMode === 'unassigned_first') {
+        patientBandsHtml = `
+          ${renderGroup('📝 未設定運動處方（優先處理）', 'unassigned', groups.unassigned)}
+          ${renderGroup('① 等待開始（未開始運動優先）', 'waiting', groups.waitingWithEx)}
+          ${renderGroup('② 運動計時中', 'active', groups.active)}
+          ${renderGroup('③ 今日運動全部完成', 'done', groups.done, true)}
+          ${renderGroup('⏸ 請假・檢查／出院', 'inactive', groups.inactive, false, true)}
+        `;
+      } else {
+        patientBandsHtml = `
+          ${renderGroup('① 等待開始', 'waiting', groups.waiting)}
+          ${renderGroup('② 運動計時中', 'active', groups.active)}
+          ${renderGroup('③ 今日運動全部完成', 'done', groups.done, true)}
+          ${renderGroup('⏸ 請假・檢查／出院', 'inactive', groups.inactive, false, true)}
+        `;
+      }
 
       return `
         <div class="transport-bar">
           <div class="transport-bar-top">
-            <span class="transport-title">🚐 今日接送計數${obs ? ` · 🔭天文台:${esc(obs)}` : ''}</span>
-            <div style="display:flex; flex-wrap:wrap; gap:5px;">
-              <button class="btn-primary" style="padding:5px 10px; font-size:12px; background:#0284c7;" onclick="autoAssignTransport()" title="由天文台起按設定排位順序自動分配（天文台／Lokomat／拖牛限帶1位）">⚡ 自動分配接送</button>
+            <span class="transport-title">🚐 今日接送計數（${esc(curMeta.location)} ${esc(curMeta.shortLabel)}）${obs ? ` · 🔭天文台:${esc(obs)}` : ''}</span>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
+              ${isAdvTransport ? `<button class="btn-primary" style="padding:5px 10px; font-size:12px; background:#0284c7;" onclick="autoAssignTransport()" title="由天文台起按設定排位順序自動分配（天文台／Lokomat／拖牛限帶1位）">⚡ 自動分配接送</button>` : ''}
               <button class="btn-primary" style="padding:5px 10px; font-size:12px; background:#0f766e;" onclick="openTransportSummaryModal()">📋 接送總表</button>
-              <button class="mini-action-btn" style="padding:5px 10px; font-size:12px; ${showDutyDrawer ? 'background:#0284c7; color:#fff; border-color:#0284c7;' : ''}" onclick="showDutyDrawer=!showDutyDrawer; renderWorkspace();">${showDutyDrawer ? '▲ 收合助理名單' : '👤 當值助理 / 天文台 / 替假'}</button>
-              <button class="seg-btn ${pcSortMode === 'clinical' ? 'active' : ''}" onclick="pcSortMode='clinical'; renderWorkspace();">排程順序</button>
-              <button class="seg-btn ${pcSortMode === 'transport' ? 'active' : ''}" onclick="pcSortMode='transport'; renderWorkspace();">接送次序</button>
+              <button class="mini-action-btn" style="padding:5px 10px; font-size:12px; ${showDutyDrawer ? 'background:#0284c7; color:#fff; border-color:#0284c7;' : ''}" onclick="showDutyDrawer=!showDutyDrawer; renderWorkspace();">${showDutyDrawer ? '▲ 收合助理名單' : (isAdvTransport ? '👤 當值助理 / 天文台 / 替假' : '👤 當值助理')}</button>
             </div>
           </div>
           <div class="transport-pills">
             ${orderedEntries.length
               ? orderedEntries.map(e => {
                   const cnt = trCounts[e.staff] || 0;
-                  const capped = cnt >= e.maxCount;
+                  const capped = isAdvTransport && cnt >= e.maxCount;
                   const isNext = !capped && cnt === minTr;
-                  return `<span class="tr-stat-pill ${isNext ? 'next-turn' : ''}" style="${capped ? 'opacity:0.62; background:#e2e8f0;' : ''}">${esc(e.staff)}${renderRoleMiniTagsHtml(e)} <span class="tr-stat-num tabular">${cnt}${e.maxCount === 1 ? '/1' : ''}</span></span>`;
+                  return `<span class="tr-stat-pill ${isNext ? 'next-turn' : ''}" style="${capped ? 'opacity:0.62; background:#e2e8f0;' : ''}">${esc(e.staff)}${isAdvTransport ? renderRoleMiniTagsHtml(e) : ''} <span class="tr-stat-num tabular">${cnt}${isAdvTransport && e.maxCount === 1 ? '/1' : ''}</span></span>`;
                 }).join('')
-              : '<span style="font-size:12px; color:#64748b; font-weight:700;">尚未勾選當值助理，請點右上角「👤 當值助理 / 天文台 / 替假」設定</span>'}
+              : `<span style="font-size:12px; color:#64748b; font-weight:700;">尚未勾選「${esc(curMeta.location)} ${esc(curMeta.shortLabel)}」當值助理，請點右上角「${isAdvTransport ? '👤 當值助理 / 天文台 / 替假' : '👤 當值助理'}」設定</span>`}
           </div>
           ${dutyDrawerHtml}
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding-top:5px; border-top:1px dashed #e2e8f0;">
+            <span style="font-size:11.5px; font-weight:800; color:#475569;">📊 主控頁面病人排序：</span>
+            <div style="display:flex; flex-wrap:wrap; gap:4px;">
+              <button class="seg-btn ${pcSortMode === 'unassigned_first' ? 'active' : ''}" onclick="setPcSortMode('unassigned_first')">📝 未設定運動優先</button>
+              <button class="seg-btn ${pcSortMode === 'custom' ? 'active' : ''}" onclick="setPcSortMode('custom')">↕️ 指定順序</button>
+              <button class="seg-btn ${pcSortMode === 'clinical' ? 'active' : ''}" onclick="setPcSortMode('clinical')">排程順序</button>
+              <button class="seg-btn ${pcSortMode === 'transport' ? 'active' : ''}" onclick="setPcSortMode('transport')">接送次序</button>
+            </div>
+          </div>
         </div>
 
         <div class="pc-toolbar">
           <div class="filter-chips">
             ${(() => {
               const activeIds = getActiveSessionIds();
-              const curSid = getCurrentSessionId();
               return activeIds.map(id => {
                 const m = getSessionMeta(id);
                 const act = id === curSid;
@@ -4607,7 +4965,6 @@
           </div>
           <div style="display:inline-flex; align-items:center; gap:6px;">
             ${(() => {
-              const curSid = getCurrentSessionId();
               const isOn = isTrackStaffEnabledForSession(curSid);
               return `<button type="button" class="seg-btn ${isOn ? 'active' : ''}" style="${isOn ? 'background:#0f766e; border-color:#0f766e; color:#fff;' : ''}" onclick="toggleSessionTrackStaff('${curSid}', ${!isOn})" title="獨立開關本節運動開始／結束是否需要選定助理">${isOn ? '👷 本節運動需選助理：開' : '⚡ 本節運動免選助理'}</button>`;
             })()}
@@ -4615,14 +4972,11 @@
           </div>
         </div>
 
-        ${renderGroup('① 等待開始', 'waiting', groups.waiting)}
-        ${renderGroup('② 運動計時中', 'active', groups.active)}
-        ${renderGroup('③ 今日運動全部完成', 'done', groups.done, true)}
-        ${renderGroup('⏸ 請假・檢查／出院', 'inactive', groups.inactive, false, true)}
+        ${patientBandsHtml}
       `;
     }
 
-    function renderPCPatientCard(pt, isAllDone, isInactive) {
+    function renderPCPatientCard(pt, isAllDone, isInactive, allowCustomOrder = false, customIdx = 0, customTotal = 0) {
       const r = getRiskInfo(pt);
       const exList = sortExercisesForPatient(pt);
       const isPickerOpen = openTransportPickerPtId === pt.id;
@@ -4631,7 +4985,11 @@
       const walkDone = (pt.walkLogs || []).length > 0;
       const totalWalkDist = (pt.walkLogs || []).reduce((s, w) => s + (Number(w.dist) || 0), 0);
       const bpCnt = (pt.bpLogs || []).length;
-      const trackStaff = isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt));
+      const ptSid = getPatientEffectiveSessionId(pt);
+      const trackStaff = isTrackStaffEnabledForSession(ptSid);
+      const pickerStaffList = isC3S3AdvancedTransportSession(ptSid)
+        ? computeEffectiveTransportOrder().map(e => e.staff)
+        : (state.settings.assistants || []).filter(ch => state.onDutyTransport.includes(ch));
 
       const pickerHtml = isPickerOpen ? `
         <div class="tr-inline-picker">
@@ -4643,15 +5001,21 @@
           </div>
           <div class="tr-picker-row">
             <span style="font-size:11.5px; font-weight:800;">指派接送助理：</span>
-            ${computeEffectiveTransportOrder().map(e => `<button class="tr-pick-btn ${pt.transportStaff === e.staff ? 'is-current' : ''}" onclick="assignTransport('${pt.id}','${esc(e.staff)}')">${esc(e.staff)}</button>`).join('')}
+            ${pickerStaffList.length
+              ? pickerStaffList.map(ch => `<button class="tr-pick-btn ${pt.transportStaff === ch ? 'is-current' : ''}" onclick="assignTransport('${pt.id}','${esc(ch)}')">${esc(ch)}</button>`).join('')
+              : '<span style="font-size:12px; color:#64748b; font-weight:700;">請先點上方「👤 當值助理」勾選本節當值助理</span>'}
             ${pt.transportStaff ? `<button class="mini-action-btn" style="color:var(--red);" onclick="clearTransport('${pt.id}')">清除</button>` : ''}
             <button class="mini-action-btn" style="margin-left:auto;" onclick="openTransportPickerPtId=null; renderWorkspace();">收合</button>
           </div>
         </div>
       ` : '';
 
+      const customDragAttrs = allowCustomOrder
+        ? `draggable="true" ondragstart="if(dragPcExInfo) return; dragPcPtId='${pt.id}'" ondragend="dragPcPtId=null; this.classList.remove('is-drag-over')" ondragover="if(dragPcPtId && dragPcPtId!=='${pt.id}'){ event.preventDefault(); this.classList.add('is-drag-over'); }" ondragleave="this.classList.remove('is-drag-over')" ondrop="this.classList.remove('is-drag-over'); if(dragPcPtId){ event.preventDefault(); dropPcPatientOrder('${pt.id}'); }"`
+        : '';
+
       return `
-        <article class="pc-card ${r.cls} ${isAllDone ? 'is-all-done' : ''} ${isInactive ? 'is-inactive' : ''}">
+        <article class="pc-card ${r.cls} ${isAllDone ? 'is-all-done' : ''} ${isInactive ? 'is-inactive' : ''} ${allowCustomOrder ? 'is-custom-order' : ''}" ${customDragAttrs}>
           <div class="pc-card-top">
             <div class="pc-meta-left">
               ${(() => {
@@ -4678,8 +5042,16 @@
               ${warnAssist ? `<span class="assist-warn-badge">⛔ ${esc(pt.assist)}</span>` : `<span class="pc-tag">${esc(pt.assist)}</span>`}
               <button class="pc-tag walk-btn ${walkDone ? 'done' : ''}" onclick="openWalkModal('${pt.id}')">🚶 步行${walkDone ? ` ✓ ${totalWalkDist}m` : ''}</button>
               <button class="pc-tag bp-btn" onclick="openBpModal('${pt.id}')">💓 血壓${bpCnt ? ` (${bpCnt})` : ''}</button>
+              <button class="pc-tag postnote-btn ${pt.dailyPostNote && pt.dailyPostNote.trim() ? 'has-note' : ''}" onclick="openDailyNoteModal('${pt.id}')">📝 運動後備註${pt.dailyPostNote && pt.dailyPostNote.trim() ? ' ✓' : ''}</button>
             </div>
             <div class="pc-card-actions">
+              ${allowCustomOrder ? `
+                <div class="pc-order-controls" title="拖拉卡片或按上下鍵調整順序">
+                  <span class="pc-order-handle">☰</span>
+                  <button type="button" class="pc-order-btn" ${customIdx <= 0 ? 'disabled style="opacity:0.35;"' : ''} onclick="movePcPatientOrder('${pt.id}', -1)" title="上移">↑</button>
+                  <button type="button" class="pc-order-btn" ${customIdx >= customTotal - 1 ? 'disabled style="opacity:0.35;"' : ''} onclick="movePcPatientOrder('${pt.id}', 1)" title="下移">↓</button>
+                </div>
+              ` : ''}
               <select class="att-select" onchange="changeAttendance('${pt.id}', this.value)">
                 <option value="present" ${pt.attendance === 'present' ? 'selected' : ''}>今日出席</option>
                 <option value="absent" ${pt.attendance === 'absent' ? 'selected' : ''}>請假・檢查</option>
@@ -4690,6 +5062,7 @@
           </div>
 
           ${pt.specialNote ? `<div class="pc-note-banner"><span>📌 ${esc(pt.specialNote)}</span><span>${pt.showNoteOnTv ? '📺 大電視顯示中' : '💻 僅操作台顯示'}</span></div>` : ''}
+          ${pt.dailyPostNote && pt.dailyPostNote.trim() ? `<div class="pc-postnote-banner" onclick="openDailyNoteModal('${pt.id}')" title="點擊編輯今日運動後備註"><span>📝 <strong>運動後備註：</strong>${esc(pt.dailyPostNote.trim())}</span><span style="font-size:11px; opacity:0.8; flex-shrink:0;">✏️ 編輯</span></div>` : ''}
           ${pickerHtml}
 
           <div class="pc-ex-row">
@@ -4700,7 +5073,7 @@
                 return `
                   <div class="pc-ex status-pending ${ex.mustDo ? 'must-do' : ''}"
                        draggable="true"
-                       ondragstart="dragPcExInfo={ptId:'${pt.id}', exId:'${ex.id}'}"
+                       ondragstart="event.stopPropagation(); dragPcPtId=null; dragPcExInfo={ptId:'${pt.id}', exId:'${ex.id}'}" ondragend="dragPcExInfo=null"
                        ondragover="event.preventDefault()"
                        ondrop="event.stopPropagation(); dropPcExOrder('${pt.id}', '${ex.id}')"
                        onclick="handlePendingExClick('${pt.id}', '${ex.id}')">
@@ -4716,7 +5089,7 @@
                 return `
                   <div class="pc-ex status-${ex.status} ${stageCls}"
                        draggable="true"
-                       ondragstart="dragPcExInfo={ptId:'${pt.id}', exId:'${ex.id}'}"
+                       ondragstart="event.stopPropagation(); dragPcPtId=null; dragPcExInfo={ptId:'${pt.id}', exId:'${ex.id}'}" ondragend="dragPcExInfo=null"
                        ondragover="event.preventDefault()"
                        ondrop="event.stopPropagation(); dropPcExOrder('${pt.id}', '${ex.id}')">
                     <div class="ex-head"><span class="ex-name">${esc(ex.name)}</span>${staffStr ? `<span class="staff-pill">${esc(staffStr)}</span>` : ''}</div>
@@ -4740,7 +5113,7 @@
               return `
                 <div class="pc-ex status-${ex.status}"
                      draggable="true"
-                     ondragstart="dragPcExInfo={ptId:'${pt.id}', exId:'${ex.id}'}"
+                     ondragstart="event.stopPropagation(); dragPcPtId=null; dragPcExInfo={ptId:'${pt.id}', exId:'${ex.id}'}" ondragend="dragPcExInfo=null"
                      ondragover="event.preventDefault()"
                      ondrop="event.stopPropagation(); dropPcExOrder('${pt.id}', '${ex.id}')">
                   <div class="ex-head"><span class="ex-name" style="text-decoration:${ex.status === 'completed' ? 'line-through' : 'none'};">${ex.status === 'early_stopped' ? '⚠' : '✓'} ${esc(ex.name)}</span>${staffBadge ? `<span class="staff-pill" style="background:#475569;">${esc(staffBadge)}</span>` : ''}</div>
@@ -5301,6 +5674,66 @@
       renderBpModalTable(pt);
       renderWorkspace();
     }
+    /* ========================================================================
+       每天運動後備註（個別病人特別事件，自動出現在 Documentation 最後）
+       ======================================================================== */
+    let dailyNotePtId = null;
+    const DAILY_POST_NOTE_QUICK_CHIPS = [
+      'Tolerated well',
+      'c/o mild fatigue',
+      'c/o dizziness, rested & subsided',
+      'c/o pain',
+      'SOB / desaturation',
+      'Refused remaining exercise',
+      'Informed PT',
+      'Informed ward nurse'
+    ];
+
+    function openDailyNoteModal(ptId) {
+      const pt = state.patients.find(p => p.id === ptId);
+      if (!pt) return;
+      dailyNotePtId = ptId;
+      const ptMeta = getSessionMeta(getPatientEffectiveSessionId(pt));
+      const bedDisp = (!ptMeta.isL2Fixed && pt.ward) ? `${pt.ward}-${pt.bed}號床` : `${pt.bed}號床`;
+      document.getElementById('dailyNoteModalTitle').textContent = `📝 每天運動後備註：${bedDisp}`;
+      document.getElementById('dailyNotePtInfo').innerHTML = `<strong>${esc(bedDisp)} ${esc(pt.name)}</strong>${pt.therapist ? `（主診：${esc(pt.therapist)}）` : ''} — 記錄今日運動後的特別事件或臨床觀察`;
+      document.getElementById('dailyPostNoteInput').value = pt.dailyPostNote || '';
+      document.getElementById('dailyNoteQuickChips').innerHTML = DAILY_POST_NOTE_QUICK_CHIPS.map(txt => `
+        <button type="button" class="chip" onclick="appendDailyNoteQuickChip('${esc(txt)}')">＋ ${esc(txt)}</button>
+      `).join('');
+      openModal('dailyNoteModal');
+      setTimeout(() => document.getElementById('dailyPostNoteInput')?.focus(), 60);
+    }
+
+    function appendDailyNoteQuickChip(txt) {
+      const el = document.getElementById('dailyPostNoteInput');
+      if (!el) return;
+      const cur = el.value.trim();
+      el.value = cur ? `${cur}; ${txt}` : txt;
+      el.focus();
+    }
+
+    function saveDailyPostNote() {
+      const pt = state.patients.find(p => p.id === dailyNotePtId);
+      if (!pt) return;
+      const val = (document.getElementById('dailyPostNoteInput')?.value || '').trim();
+      pt.dailyPostNote = val;
+      pt._dailyPostNoteUpdatedAt = Date.now();
+      closeModal('dailyNoteModal');
+      persistState(true, { skipSettings: true });
+      renderWorkspace();
+      if (document.getElementById('reportModal')?.classList.contains('open')) {
+        openReportModal();
+      }
+      showToast(val ? `📝 已儲存 ${pt.bed}號床今日運動後備註（已自動加入 Documentation 最後）` : `已清除 ${pt.bed}號床今日運動後備註`);
+    }
+
+    function clearDailyPostNote() {
+      const el = document.getElementById('dailyPostNoteInput');
+      if (el) el.value = '';
+      saveDailyPostNote();
+    }
+
 
     /* ========================================================================
        接送與病人編輯器（PCA 接送總表只顯示床號，不顯示名稱）
@@ -5335,6 +5768,7 @@
     }
 
     function setObservatoryStaff(ch) {
+      if (!isC3S3AdvancedTransportSession()) return;
       state.observatoryStaff = state.observatoryStaff === ch ? '' : ch;
       if (state.observatoryStaff && !state.onDutyTransport.includes(state.observatoryStaff)) {
         state.onDutyTransport.push(state.observatoryStaff);
@@ -5348,6 +5782,7 @@
     }
 
     function addTransportSub() {
+      if (!isC3S3AdvancedTransportSession()) return;
       const subEl = document.getElementById('selSubPerson');
       const repEl = document.getElementById('selReplacedPerson');
       const sub = (subEl ? subEl.value : '').trim();
@@ -5664,7 +6099,7 @@
         `;
       }).join('');
 
-      const syncAllDraft = Boolean(state.settings.exerciseEditSyncAll);
+
       const libNameCounts = {};
       lib.forEach(x => { const k = String(x.name || '').trim(); if (k) libNameCounts[k] = (libNameCounts[k] || 0) + 1; });
       const dupInLib = Object.keys(libNameCounts).filter(k => libNameCounts[k] > 1);
@@ -5687,11 +6122,7 @@
 
       document.getElementById('editorMatrixContainer').innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:11.5px; font-weight:800; color:#0f766e;">
-          <span>${isSharedL2 ? '🔗 C3 第 2 節 與 第 3 節 運動清單及 Documentation 互相掛鉤' : `📌 ${esc(meta.location)} ${esc(meta.shortLabel)} 獨立運動清單及 Documentation（只限此節）`}</span>
-          <div style="display:inline-flex; align-items:center; gap:4px; background:#e2e8f0; padding:2px; border-radius:7px;">
-            <button type="button" class="seg-btn ${!syncAllDraft ? 'active' : ''}" onclick="setExerciseSyncMode(false)">✂️ 個別更改</button>
-            <button type="button" class="seg-btn ${syncAllDraft ? 'active' : ''}" style="${syncAllDraft ? 'background:#0d9488; border-color:#0d9488;' : ''}" onclick="setExerciseSyncMode(true)">🔗 全部同步</button>
-          </div>
+          <span>${isSharedL2 ? '🔗 C3 第 2 節 ⇄ 第 3 節運動庫同步（其他節數完全獨立）' : `✂️ ${esc(meta.location)} ${esc(meta.shortLabel)} 運動庫完全獨立（不影響其他節數）`}</span>
         </div>
         ${dupInLib.length ? `<div style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b; padding:5px 8px; border-radius:7px; font-size:11.5px; font-weight:800;">⚠️ 此節清單有重複項目：${dupInLib.map(x=>esc(x)).join('、')}</div>` : ''}
         ${catsHtmlGrouped || '<div class="empty-box" style="padding:8px;">此組別目前未有運動，可於下方手動新增</div>'}
@@ -5969,6 +6400,8 @@
           d.transportOrder = cur.transportOrder || null;
           d.transportStaff = cur.transportStaff || '';
           d.transportTime = cur.transportTime || '';
+          d.dailyPostNote = cur.dailyPostNote || '';
+          d._dailyPostNoteUpdatedAt = Number(cur._dailyPostNoteUpdatedAt) || 0;
           if (cur.encFullName && cur.name === d.name) d.encFullName = cur.encFullName;
           d._lastSessionResetAt = Number(cur._lastSessionResetAt) || 0;
           state.patients[idx] = d;
@@ -6453,7 +6886,188 @@
         }
       }
 
+      const postNote = String(pt.dailyPostNote || '').trim();
+      if (postNote) {
+        const formattedNote = postNote
+          .replace(/\r\n/g, '\n')
+          .split('\n')
+          .map(s => s.trim())
+          .filter(Boolean)
+          .join('\n  ');
+        lines.push(`- Remarks: ${formattedNote}`);
+      }
+
       return lines.join('\n');
+    }
+
+    function getReportGroupsByScope(therapistScope = 'ALL') {
+      const presentPts = state.patients.filter(p => p.attendance === 'present' && isPatientInSelectedSession(p));
+      const allTherapists = Array.from(new Set(presentPts.map(p => p.therapist || '未指派')));
+      const chosen = (therapistScope && therapistScope !== 'ALL')
+        ? allTherapists.filter(t => t === therapistScope)
+        : allTherapists;
+      return chosen.map(th => ({
+        therapist: th,
+        color: getTherapistColor(th),
+        patients: presentPts
+          .filter(p => (p.therapist || '未指派') === th)
+          .slice()
+          .sort((a, b) => bedNumeric(a.bed) - bedNumeric(b.bed))
+      })).filter(g => g.patients.length > 0);
+    }
+
+    function buildCompactMobileReportText(therapistScope = 'ALL') {
+      const curMeta = getCurrentSessionMeta();
+      const groups = getReportGroupsByScope(therapistScope);
+      const scopeLabel = (therapistScope && therapistScope !== 'ALL') ? `負責治療師：${therapistScope}` : '整頁（全部治療師）';
+      const totalPts = groups.reduce((s, g) => s + g.patients.length, 0);
+      const out = [
+        `【復康運動室運動紀錄】${todayISO()}（${weekdayZh()}）`,
+        `場地：${curMeta.location} ${curMeta.label}｜範圍：${scopeLabel}（共 ${totalPts} 位）`,
+        '========================================'
+      ];
+
+      const stMap = { completed: '完成', early_stopped: '提早', running: '進行中', paused: '暫停', pending: '未做' };
+      groups.forEach(g => {
+        out.push('');
+        out.push(`■ 主診治療師：${g.therapist}（${g.patients.length} 位）`);
+        g.patients.forEach(pt => {
+          const ptMeta = getSessionMeta(getPatientEffectiveSessionId(pt));
+          const bedLabel = (!ptMeta.isL2Fixed && pt.ward) ? `${pt.ward}-${pt.bed}號床` : `${pt.bed}號床`;
+          const aidFull = [pt.aid, ...(pt.aidExtras || [])].filter(Boolean).join('+');
+          const exSummary = pt.exercises
+            .filter(ex => isScheduledToday(ex.schedule))
+            .map(ex => {
+              const m = computeExMetrics(ex, pt);
+              const minsStr = ex.status === 'pending' ? '' : ` ${secToWholeMin(m.elapsedSec)}m`;
+              return `${ex.name}[${stMap[ex.status] || ex.status}${minsStr}]`;
+            })
+            .join('、') || '無器械項目';
+          const walkStr = (pt.walkLogs || []).length
+            ? pt.walkLogs.map(w => `${w.dist}m`).join('+')
+            : '未做';
+
+          out.push(`
+[${bedLabel} ${pt.name}] (${pt.side} / ${aidFull} / ${pt.assist})`);
+          out.push(`摘要：${exSummary}｜步行：${walkStr}`);
+          if (pt.dailyPostNote && pt.dailyPostNote.trim()) {
+            out.push(`運動後備註：${pt.dailyPostNote.trim()}`);
+          }
+          out.push(generateEnglishDocumentation(pt));
+        });
+      });
+
+      return out.join('\n');
+    }
+
+    function buildCompactMobileReportHtml(therapistScope = 'ALL') {
+      const curMeta = getCurrentSessionMeta();
+      const groups = getReportGroupsByScope(therapistScope);
+      const scopeLabel = (therapistScope && therapistScope !== 'ALL') ? `${therapistScope}` : '全部治療師';
+      const totalPts = groups.reduce((s, g) => s + g.patients.length, 0);
+      const stMap = { completed: '完成', early_stopped: '提早', running: '進行中', paused: '暫停', pending: '未做' };
+      const allDocBlocks = [];
+
+      const bodyBlocks = groups.map(g => {
+        const cards = g.patients.map(pt => {
+          const r = getRiskInfo(pt);
+          const docText = generateEnglishDocumentation(pt);
+          const ptMeta = getSessionMeta(getPatientEffectiveSessionId(pt));
+          const bedLabel = (!ptMeta.isL2Fixed && pt.ward) ? `${pt.ward}-${pt.bed}` : `${pt.bed}`;
+          allDocBlocks.push(`[Bed ${bedLabel} ${pt.name}]\n${docText}`);
+          const aidFull = [pt.aid, ...(pt.aidExtras || [])].filter(Boolean).join(' + ');
+          const doneEx = pt.exercises.filter(ex => isScheduledToday(ex.schedule));
+          const trackStaff = isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt));
+          const allBps = getAllPatientBpsOrdered(pt);
+          const walkLine = (pt.walkLogs || []).length
+            ? pt.walkLogs.map(w => `${w.dist}m${w.time ? '(' + w.time + ')' : ''}`).join(' + ')
+            : '未做';
+
+          const exRows = doneEx.map(ex => {
+            const m = computeExMetrics(ex, pt);
+            const staffStr = trackStaff
+              ? `${formatStaffList(ex.startStaffList)}${ex.endStaffList && formatStaffList(ex.endStaffList) !== formatStaffList(ex.startStaffList) ? '→' + formatStaffList(ex.endStaffList) : ''}`
+              : '';
+            const extra = [ex.earlyReason, ex.earlyNote].filter(Boolean).join('/');
+            return `<tr><td><b>${esc(ex.name)}</b>${ex.note ? ` <span class="m">${esc(ex.note)}</span>` : ''}</td><td>${stMap[ex.status] || ex.status}</td><td>${ex.status === 'pending' ? '-' : secToWholeMin(m.elapsedSec) + 'm'}</td><td>${esc(staffStr || '-')}</td></tr>${extra ? `<tr><td colspan="4" class="w">⚠ ${esc(extra)}</td></tr>` : ''}`;
+          }).join('');
+
+          return `<div class="c"><div class="ch"><div><b>${esc(bedLabel)}號床 ${esc(pt.name)}</b> <span class="tg">${esc(pt.side)} · ${esc(aidFull)} · ${esc(pt.assist)}</span>${r.label !== '一般' ? ` <span class="rk">${esc(r.label)}</span>` : ''}</div><button class="cp" onclick="cpOne(this)">📋 複製</button></div><table><thead><tr><th>項目</th><th>狀態</th><th>時間</th><th>助理</th></tr></thead><tbody>${exRows}<tr><td><b>🚶 步行</b></td><td>${(pt.walkLogs || []).length ? '完成' : '未做'}</td><td colspan="2">${esc(walkLine)}</td></tr></tbody></table>${allBps.length ? `<div class="bp">💓 ${allBps.map(b => `${esc(b.time || '')} ${esc(b.label)} ${esc(b.sbp)}/${esc(b.dbp)} HR${esc(b.hr)}`).join(' → ')}</div>` : ''}${pt.dailyPostNote && pt.dailyPostNote.trim() ? `<div class="pn">📝 運動後備註：${esc(pt.dailyPostNote.trim())}</div>` : ''}<pre class="dc">${esc(docText)}</pre></div>`;
+        }).join('');
+
+        return `<section class="g"><div class="gh" style="background:${g.color};">主診治療師：${esc(g.therapist)}（${g.patients.length} 位）</div>${cards}</section>`;
+      }).join('');
+
+      const allDocStr = allDocBlocks.join('\n\n');
+      return `<!DOCTYPE html><html lang="zh-HK"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>運動紀錄_${esc(scopeLabel)}_${todayISO()}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;background:#f1f5f9;color:#0f172a;padding:10px;max-width:760px;margin:0 auto;font-size:14px;line-height:1.45}.top{background:#0f172a;color:#fff;padding:12px;border-radius:10px;margin-bottom:10px}.top h1{font-size:16px;margin-bottom:4px}.sub{font-size:12px;color:#cbd5e1}.bar{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.btn{background:#0284c7;color:#fff;border:0;border-radius:7px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer}.g{background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;margin-bottom:12px}.gh{color:#fff;padding:8px 12px;font-weight:800;font-size:14px}.c{padding:10px 12px;border-top:1px solid #e2e8f0}.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;flex-wrap:wrap}.tg{font-size:12px;color:#475569;font-weight:600}.rk{font-size:11px;color:#b91c1c;font-weight:800;background:#fee2e2;padding:1px 6px;border-radius:4px}.cp{background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;border-radius:6px;padding:4px 9px;font-size:12px;font-weight:800;cursor:pointer}table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{padding:4px 5px;border-bottom:1px solid #f1f5f9;text-align:left}th{background:#f8fafc;color:#475569}.m{color:#64748b;font-size:11.5px}.w{color:#b91c1c;font-size:11.5px;background:#fef2f2}.bp{margin-top:6px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:6px;padding:5px 8px;font-size:12px}.pn{margin-top:6px;background:#f5f3ff;border:1px solid #c4b5fd;color:#4c1d95;border-radius:6px;padding:5px 8px;font-size:12px;font-weight:700;white-space:pre-wrap}.dc{margin-top:6px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:7px 8px;font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre-wrap;word-break:break-word}#all{display:none}</style></head><body><div class="top"><h1>復康運動室運動紀錄（${esc(scopeLabel)}）</h1><div class="sub">${todayISO()}（${weekdayZh()}）｜${esc(curMeta.location)} ${esc(curMeta.label)}｜共 ${totalPts} 位</div><div class="bar"><button class="btn" onclick="cpAll(this)">📋 一鍵複製全部英文紀錄</button></div></div>${bodyBlocks || '<div class="c">暫無紀錄</div>'}<textarea id="all">${esc(allDocStr)}</textarea><script>function cpTxt(t,b){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>ok(b)).catch(()=>fb(t,b))}else{fb(t,b)}}function fb(t,b){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok(b)}catch(e){}document.body.removeChild(a)}function ok(b){var o=b.textContent;b.textContent='✓ 已複製';setTimeout(()=>b.textContent=o,1400)}function cpOne(b){var p=b.closest('.c').querySelector('.dc');if(p)cpTxt(p.textContent,b)}function cpAll(b){cpTxt(document.getElementById('all').value,b)}<\/script></body></html>`;
+    }
+
+    function formatByteSizeKB(str) {
+      const bytes = new Blob([str]).size;
+      return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+
+    function downloadMobileReportHtml(therapistScope = 'ALL') {
+      const groups = getReportGroupsByScope(therapistScope);
+      if (!groups.length) { showToast('目前範圍暫無出席病人紀錄'); return; }
+      const curMeta = getCurrentSessionMeta();
+      const htmlContent = buildCompactMobileReportHtml(therapistScope);
+      const scopeTag = (therapistScope && therapistScope !== 'ALL') ? therapistScope : '整頁';
+      const safeName = `運動紀錄_${curMeta.location}_${curMeta.shortLabel}_${scopeTag}_${todayISO()}.html`.replace(/[\s/\\:*?"<>|]+/g, '_');
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = safeName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+      showToast(`📱 已下載「${scopeTag}」手機輕量版紀錄（僅 ${formatByteSizeKB(htmlContent)}）`);
+    }
+
+    function downloadMobileReportText(therapistScope = 'ALL') {
+      const groups = getReportGroupsByScope(therapistScope);
+      if (!groups.length) { showToast('目前範圍暫無出席病人紀錄'); return; }
+      const curMeta = getCurrentSessionMeta();
+      const txtContent = '\uFEFF' + buildCompactMobileReportText(therapistScope);
+      const scopeTag = (therapistScope && therapistScope !== 'ALL') ? therapistScope : '整頁';
+      const safeName = `運動紀錄_${curMeta.location}_${curMeta.shortLabel}_${scopeTag}_${todayISO()}.txt`.replace(/[\s/\\:*?"<>|]+/g, '_');
+      const blob = new Blob([txtContent], { type: 'text/plain;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = safeName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+      showToast(`📄 已下載「${scopeTag}」極簡純文字紀錄（僅 ${formatByteSizeKB(txtContent)}）`);
+    }
+
+    async function shareMobileReport(therapistScope = 'ALL') {
+      const groups = getReportGroupsByScope(therapistScope);
+      if (!groups.length) { showToast('目前範圍暫無出席病人紀錄'); return; }
+      const curMeta = getCurrentSessionMeta();
+      const scopeTag = (therapistScope && therapistScope !== 'ALL') ? therapistScope : '整頁';
+      const txt = buildCompactMobileReportText(therapistScope);
+      const title = `運動紀錄 - ${curMeta.location} ${curMeta.shortLabel} (${scopeTag}) ${todayISO()}`;
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, text: txt });
+          showToast(`📤 已開啟手機分享（「${scopeTag}」，僅 ${formatByteSizeKB(txt)}）`);
+          return;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast(`📋 此裝置不支援原生分享，已複製「${scopeTag}」完整精簡文字版！`);
+      } catch (e) {
+        downloadMobileReportText(therapistScope);
+      }
     }
 
     function openReportModal() {
@@ -6477,19 +7091,22 @@
           const aidFull = [pt.aid, ...(pt.aidExtras || [])].join(' + ');
           const trFull = [pt.transportMode, ...(pt.transportExtras || [])].filter(Boolean).join(' + ') || '-';
           const doneEx = pt.exercises.filter(ex => isScheduledToday(ex.schedule));
+          const hasPostNote = Boolean(pt.dailyPostNote && pt.dailyPostNote.trim());
 
           return `
             <div class="rep-pt-card">
-              <div class="rep-pt-head">
-                ${(() => {
-                  const ptMeta = getSessionMeta(getPatientEffectiveSessionId(pt));
-                  if (ptMeta.isL2Fixed) return `<strong style="font-size:15px;">${esc(pt.bed)}號床 ${esc(pt.name)}</strong>`;
-                  return `<strong style="font-size:15px;">[牌 ${esc(padSlot2(pt.qrSlot || pt.bed))}] ${esc(pt.ward ? pt.ward + '-' : '')}${esc(pt.bed)}號床 ${esc(pt.name)}</strong>`;
-                })()}
-                <span>${esc(pt.side)} · ${esc(aidFull)} · ${esc(pt.assist)}</span>
-                <span>🚐 ${esc(trFull)}</span>
-                ${r.label !== '一般' ? `<span style="color:#b91c1c; font-weight:800;">${esc(r.label)}</span>` : ''}
-                ${pt.specialNote ? `<span style="color:#9a3412;">📌 ${esc(pt.specialNote)}</span>` : ''}
+              <div class="rep-pt-head" style="justify-content:space-between;">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                  ${(() => {
+                    if (ptMeta.isL2Fixed) return `<strong style="font-size:15px;">${esc(pt.bed)}號床 ${esc(pt.name)}</strong>`;
+                    return `<strong style="font-size:15px;">[牌 ${esc(padSlot2(pt.qrSlot || pt.bed))}] ${esc(pt.ward ? pt.ward + '-' : '')}${esc(pt.bed)}號床 ${esc(pt.name)}</strong>`;
+                  })()}
+                  <span>${esc(pt.side)} · ${esc(aidFull)} · ${esc(pt.assist)}</span>
+                  <span>🚐 ${esc(trFull)}</span>
+                  ${r.label !== '一般' ? `<span style="color:#b91c1c; font-weight:800;">${esc(r.label)}</span>` : ''}
+                  ${pt.specialNote ? `<span style="color:#9a3412;">📌 ${esc(pt.specialNote)}</span>` : ''}
+                </div>
+                <button type="button" class="mini-action-btn" style="border-color:#a78bfa; color:#5b21b6; background:${hasPostNote ? '#ede9fe' : '#fff'};" onclick="openDailyNoteModal('${pt.id}')">📝 ${hasPostNote ? '編輯運動後備註' : '＋ 運動後備註'}</button>
               </div>
               <table class="rep-ex-table">
                 <thead><tr><th>項目</th><th>狀態</th><th>時間 (分)</th><th>執行／交接</th><th>血壓／備註</th></tr></thead>
@@ -6527,6 +7144,11 @@
                   <strong>💓 血壓量度順序：</strong>${allBps.map((b, i) => `${i + 1}. ${esc(b.time || '')} ${esc(b.label)} (${esc(b.sbp)}/${esc(b.dbp)}, HR ${esc(b.hr)})`).join(' → ')}
                 </div>`;
               })()}
+              ${hasPostNote ? `
+                <div class="rep-postnote-box">
+                  <span><strong>📝 今日運動後備註：</strong>${esc(pt.dailyPostNote.trim())}</span>
+                </div>
+              ` : ''}
               <div style="margin-top:6px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:6px 9px; font-family:monospace; font-size:12px; color:#0f172a;">
                 ${esc(docLine)}
               </div>
@@ -6536,8 +7158,13 @@
 
         return `
           <div class="rep-therapist-block">
-            <div class="rep-th-banner" style="background:${col};">
+            <div class="rep-th-banner" style="background:${col}; flex-wrap:wrap; gap:6px;">
               <span>主診治療師：${esc(th)}（共 ${thPts.length} 位病人・已按床號順序排列）</span>
+              <div class="rep-th-actions">
+                <button type="button" class="rep-th-btn" onclick="downloadMobileReportHtml('${esc(th)}')">📱 下載「${esc(th)}」手機版 (.html)</button>
+                <button type="button" class="rep-th-btn" onclick="downloadMobileReportText('${esc(th)}')">📄 純文字 (.txt)</button>
+                <button type="button" class="rep-th-btn" onclick="shareMobileReport('${esc(th)}')">📤 分享</button>
+              </div>
             </div>
             ${ptCardsHtml}
           </div>
@@ -6546,11 +7173,26 @@
 
       const curMeta = getCurrentSessionMeta();
       const sessEmails = getSessionEmailList(curMeta.id);
+      const curScope = reportTherapistFilter || 'ALL';
+      const curScopeLabel = curScope === 'ALL' ? '整頁（全部治療師）' : `負責治療師：${curScope}`;
+
       document.getElementById('reportMetaLine').textContent = `場地與節數：${curMeta.location} ${curMeta.label}｜日期：${todayISO()}（${weekdayZh()}）｜本節收件人：${sessEmails.length ? sessEmails.join(', ') : '尚未設定'}`;
       document.getElementById('reportModalBody').innerHTML = `
-        <div class="filter-chips" style="margin-bottom:4px;">
+        <div class="filter-chips" style="margin-bottom:2px;">
           <button class="filter-chip ${reportTherapistFilter === 'ALL' ? 'active' : ''}" onclick="reportTherapistFilter='ALL'; openReportModal();">全部治療師</button>
           ${therapists.map(t => `<button class="filter-chip ${reportTherapistFilter === t ? 'active' : ''}" onclick="reportTherapistFilter='${esc(t)}'; openReportModal();">${esc(t)}</button>`).join('')}
+        </div>
+        <div class="rep-export-bar">
+          <div style="font-size:12.5px; font-weight:900; color:#0f766e;">
+            📱 手機輕量版運動紀錄（低數據量 ~3–12 KB・支援離線檢視與單床複製）<br/>
+            <span style="font-size:11.5px; font-weight:700; color:#475569;">目前篩選：${esc(curScopeLabel)}</span>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <button type="button" class="btn-primary" style="background:#0f766e;" onclick="downloadMobileReportHtml('${esc(curScope)}')">📱 下載${curScope === 'ALL' ? '整頁' : `「${esc(curScope)}」`}手機版 (.html)</button>
+            <button type="button" class="btn-secondary" style="border-color:#0d9488; color:#0f766e;" onclick="downloadMobileReportText('${esc(curScope)}')">📄 極簡文字 (.txt)</button>
+            <button type="button" class="btn-secondary" style="border-color:#0284c7; color:#0369a1;" onclick="shareMobileReport('${esc(curScope)}')">📤 手機分享</button>
+            ${curScope !== 'ALL' ? `<button type="button" class="btn-secondary" onclick="downloadMobileReportHtml('ALL')">📑 下載整頁 (.html)</button>` : ''}
+          </div>
         </div>
         ${blocksHtml}
         <div class="field-group">
@@ -6619,7 +7261,7 @@
         '日期', '場地與節數', '病房', '床號', '牌號', '姓名', '主診治療師', '患側',
         '助行器', '協助程度', '接送方式', '接送PCA', '安全暗號', '特別備註',
         '運動項目', '狀態', '計劃分鐘', '實際分鐘', '實際時間(MM:SS)', '負責/交接助理', '提早原因/備註',
-        '步行紀錄', '血壓量度順序', '完整英文Documentation'
+        '步行紀錄', '血壓量度順序', '每天運動後備註', '完整英文Documentation'
       ].map(csvEsc).join(',')];
 
       const fullDocBlocks = [];
@@ -6646,7 +7288,7 @@
           csvRows.push([
             todayISO(), `${curMeta.location} ${curMeta.label}`, pt.ward || '', pt.bed, padSlot2(pt.qrSlot || ''),
             pt.name, pt.therapist || '', pt.side || '', aidFull, pt.assist || '', trFull, pt.transportStaff || '',
-            r.label, pt.specialNote || '', '（僅步行）', '-', '-', '-', '-', '-', '-', walkSummary, bpSummary, docLine
+            r.label, pt.specialNote || '', '（僅步行）', '-', '-', '-', '-', '-', '-', walkSummary, bpSummary, pt.dailyPostNote || '', docLine
           ].map(csvEsc).join(','));
         } else {
           todayEx.forEach((ex, exIdx) => {
@@ -6667,6 +7309,7 @@
               [ex.earlyReason, ex.earlyNote].filter(Boolean).join(' / '),
               exIdx === 0 ? walkSummary : '',
               exIdx === 0 ? bpSummary : '',
+              exIdx === 0 ? (pt.dailyPostNote || '') : '',
               exIdx === 0 ? docLine : ''
             ].map(csvEsc).join(','));
           });
@@ -6782,8 +7425,8 @@
           </div>
 
           <div class="settings-section" style="border-color:#93c5fd; background:#eff6ff;">
-            <div class="settings-section-title">🤖 Lokomat 與 🐂 拖牛專責崗位設定（兩位同樣只需接送 1 位病人）</div>
-            <div class="field-hint">可各選定一位助理分別擔任 <strong>Lokomat</strong> 與 <strong>拖牛</strong>，自動分配接送時兩位各最多只派 1 位病人（重置今日運動不會清除此設定）。</div>
+            <div class="settings-section-title">🤖 C3 第 3 節專責崗位設定：Lokomat 與 🐂 拖牛（限帶 1 位病人）</div>
+            <div class="field-hint">只適用於 <strong>C3 第 3 節</strong>自動排接送次序（其他病房／節數不受影響）。可各選定一位助理分別擔任 <strong>Lokomat</strong> 與 <strong>拖牛</strong>，自動分配接送時兩位各最多只派 1 位病人（重置今日運動不會清除此設定）。</div>
             <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
               <div class="field-group">
                 <label class="field-label" style="color:#1d4ed8;">🤖 Lokomat 負責助理（限帶 1 人）</label>
@@ -6810,7 +7453,6 @@
         const curMeta = getSessionMeta(curSid);
         const poolKey = getSessionExPoolKey(curSid);
         const isSharedL2 = poolKey === 'C3_L2_SHARED';
-        const syncAll = Boolean(state.settings.exerciseEditSyncAll);
         const sessItems = getExerciseLibraryForSession(curSid);
 
         const nameCounts = {};
@@ -6869,14 +7511,11 @@
         body.innerHTML = `
           <div class="settings-section" style="flex-shrink:0;">
             <div class="settings-section-title">
-              <span>🏋️ ${isSharedL2 ? 'C3 第 2 節 與 第 3 節（共用掛鉤）' : `${esc(curMeta.location)} ${esc(curMeta.shortLabel)}（獨立設定）`} 運動項目與 Documentation</span>
+              <span>🏋️ ${isSharedL2 ? 'C3 第 2 節 ⇄ 第 3 節（兩節同步・其他獨立）' : `${esc(curMeta.location)} ${esc(curMeta.shortLabel)}（完全獨立・不影響其他節）`} 運動項目與 Documentation</span>
               <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
                 <button type="button" class="mini-action-btn" onclick="setAllExerciseCatsFold(false)">▼ 全部展開</button>
                 <button type="button" class="mini-action-btn" onclick="setAllExerciseCatsFold(true)">▶ 全部收合</button>
-                <div style="display:inline-flex; align-items:center; gap:4px; background:#e2e8f0; padding:2px; border-radius:7px;">
-                  <button type="button" class="seg-btn ${!syncAll ? 'active' : ''}" onclick="setExerciseSyncMode(false)">✂️ 個別更改</button>
-                  <button type="button" class="seg-btn ${syncAll ? 'active' : ''}" style="${syncAll ? 'background:#0d9488; border-color:#0d9488;' : ''}" onclick="setExerciseSyncMode(true)">🔗 全部同步</button>
-                </div>
+                <button type="button" class="btn-secondary" style="padding:4px 9px; font-size:11.5px; border-color:#0d9488; color:#0f766e;" onclick="confirmResyncAllExercisesFromC3S3()">🔄 以 C3 第 3 節同步全部節數</button>
               </div>
             </div>
             ${dupNames.length ? `<div style="background:#fef2f2; border:1.5px solid #fca5a5; color:#991b1b; padding:6px 10px; border-radius:8px; font-size:12px; font-weight:800;">⚠️ 偵測到此節清單中有重複項目名稱：${dupNames.map(n => esc(n)).join('、')}</div>` : ''}
@@ -7465,6 +8104,10 @@
     }
 
     function autoAssignTransport() {
+      if (!isC3S3AdvancedTransportSession()) {
+        showToast('ℹ️ 自動排接送次序只適用於 C3 第 3 節');
+        return;
+      }
       const orderedEntries = computeEffectiveTransportOrder();
       if (!orderedEntries.length) {
         showDutyDrawer = true;
@@ -7531,10 +8174,6 @@
       const v = inp.value.trim();
       if (!v) return;
       if (!state.settings[key].includes(v)) state.settings[key].push(v);
-      if (key === 'assistants' && !state.onDutyTransport.includes(v)) {
-        state.onDutyTransport.push(v);
-        commitActiveSessionTransportToMap();
-      }
       persistState(true);
       renderWorkspace();
       renderSettingsTabContent();
@@ -7544,12 +8183,16 @@
     function removeList(key, val) {
       state.settings[key] = state.settings[key].filter(x => x !== val);
       if (key === 'assistants') {
-        state.onDutyTransport = state.onDutyTransport.filter(x => x !== val);
         if (state.settings.lokomatStaff === val) state.settings.lokomatStaff = '';
         if (state.settings.tuoNiuStaff === val) state.settings.tuoNiuStaff = '';
-        if (state.observatoryStaff === val) state.observatoryStaff = '';
-        state.transportSubs = (state.transportSubs || []).filter(x => x.sub !== val && x.replaced !== val);
-        commitActiveSessionTransportToMap();
+        ensureSessionTransportMap();
+        GYM_SESSION_CATALOG.forEach(m => {
+          const b = state.sessionTransportState[m.id];
+          b.onDutyTransport = (b.onDutyTransport || []).filter(x => x !== val);
+          if (b.observatoryStaff === val) b.observatoryStaff = '';
+          b.transportSubs = (b.transportSubs || []).filter(x => x.sub !== val && x.replaced !== val);
+        });
+        syncActiveSessionTransportPointers();
       }
       persistState(true);
       renderWorkspace();
@@ -7640,6 +8283,7 @@
         aid: pt.aid || '',
         assist: pt.assist || '',
         specialNote: pt.specialNote || '',
+        dailyPostNote: pt.dailyPostNote || '',
         walkLogs: pt.walkLogs || [],
         bpLogs: pt.bpLogs || [],
         exercises: (pt.exercises || []).map(ex => ({
@@ -7758,7 +8402,7 @@
             <ul style="margin:5px 0 0 18px; font-weight:700;">
               <li>所有運動項目完成度、計時、提早結束紀錄及今日臨時加入的運動</li>
               <li>所有血壓與脈搏紀錄（BP / HR）</li>
-              <li>所有步行訓練紀錄</li>
+              <li>所有步行訓練紀錄及每天運動後備註</li>
               <li>今日當值 PCA 勾選狀態及所有病人接送 PCA 指派</li>
             </ul>
           </div>
@@ -7796,6 +8440,8 @@
             pt.transportTime = '';
             pt.walkLogs = [];
             pt.bpLogs = [];
+            pt.dailyPostNote = '';
+            pt._dailyPostNoteUpdatedAt = resetNow;
             // 移除今日臨時加入的運動，保留所有常規處方並重設為未開始
             pt.exercises = (pt.exercises || []).filter(ex => !ex.isTemp);
             pt.exercises.forEach(ex => {
