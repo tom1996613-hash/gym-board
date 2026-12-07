@@ -1252,6 +1252,11 @@
 
   <!-- 獨立大電視懸浮列 -->
   <div id="tvFloatBar" class="tv-float-bar">
+    <div class="seg-group" title="大電視獨立縮放比例（不影響主視窗）">
+      <button class="seg-top-btn" onclick="adjustTvFontScale(-0.05)">🔍 A-</button>
+      <button class="seg-top-btn tabular" onclick="resetTvFontScale()">大電視 <span id="floatTvScaleLabel">100%</span></button>
+      <button class="seg-top-btn" onclick="adjustTvFontScale(0.05)">A+</button>
+    </div>
     <button class="tool-btn" onclick="cycleTvPageSize()">📄 分頁: <span id="floatPageLabel">全部顯示</span></button>
     <button id="tvFloatAudio" class="tool-btn is-on" onclick="toggleAudio()">🔊 提示音開</button>
     <button class="tool-btn" onclick="toggleFullscreen()">⛶ 全螢幕</button>
@@ -1482,11 +1487,15 @@
           </div>
           <div class="field-group">
             <label class="field-label">床號 *</label>
-            <input id="edBed" type="text" class="text-input" placeholder="如：21" />
+            <input id="edBed" type="text" class="text-input" placeholder="如：21" oninput="updateLiveMaskPreview()" />
           </div>
           <div class="field-group">
             <label class="field-label">顯示名稱／代號 * <span id="edMaskLive" style="color:var(--primary);"></span></label>
             <input id="edName" type="text" class="text-input" placeholder="如：林淑儀（雲端自動同步為「林X儀」）" oninput="updateLiveMaskPreview()" />
+          </div>
+          <div class="field-group">
+            <label class="field-label">性別（決定 QR Code 稱呼）</label>
+            <div id="edGenderChips" class="chip-row"></div>
           </div>
           <div class="field-group">
             <label class="field-label">出席狀態</label>
@@ -2455,8 +2464,13 @@
         ? (localPt.dailyPostNote !== undefined ? localPt.dailyPostNote : (remotePt.dailyPostNote || ''))
         : (remotePt.dailyPostNote !== undefined ? remotePt.dailyPostNote : (localPt.dailyPostNote || '')));
 
+      const resolvedGender = preferMeta === 'local'
+        ? (localPt.gender !== undefined ? localPt.gender : (remotePt.gender !== undefined ? remotePt.gender : ''))
+        : (remotePt.gender !== undefined ? remotePt.gender : (localPt.gender !== undefined ? localPt.gender : ''));
+
       return Object.assign({}, base, {
         ...(encObj ? { encFullName: encObj } : {}),
+        gender: resolvedGender,
         dailyPostNote: mergedDailyPostNote,
         _dailyPostNoteUpdatedAt: Math.max(lNoteUpd, rNoteUpd),
         _prescriptionUpdatedAt: Math.max(lPresc, rPresc),
@@ -2492,8 +2506,9 @@
     function getSyncableSettingsSnapshot() {
       const s = Object.assign({}, state.settings);
       delete s.firebaseConfigText;
-      // 各裝置目前瀏覽的場地／節數保持本機獨立，避免不同病房電腦互相搶切畫面
+      // 各裝置目前瀏覽的場地／節數與看板縮放比例保持本機視窗獨立
       delete s.currentSessionId;
+      delete s.tvFontScale;
       return sanitizeForFirebase(s);
     }
 
@@ -2701,6 +2716,7 @@
           bed: pt.bed || '',
           ...(encFullName ? { encFullName } : {}),
           ...(pt._clearEncName ? { _clearEncName: true } : {}),
+          gender: pt.gender !== undefined ? String(pt.gender) : '',
           maskedName: (masked && masked !== '—') ? masked : `${pt.bed}號床`,
           surnameLabel: getSurnameTitle(pt) || '',
           therapist: pt.therapist || '',
@@ -2954,6 +2970,7 @@
 
         return Object.assign({}, chosenPt, {
           ...(encObj ? { encFullName: encObj } : {}),
+          gender: chosenPt.gender !== undefined ? String(chosenPt.gender) : (lp && lp.gender !== undefined ? String(lp.gender) : undefined),
           name: resolvedName,
           aidExtras: normalizeFirebaseList(chosenPt.aidExtras),
           transportExtras: normalizeFirebaseList(chosenPt.transportExtras),
@@ -3014,10 +3031,22 @@
       const raw = (pt.name || '').trim();
       if (!raw || raw.endsWith('號床')) return pt.surnameLabel || '';
       const surname = Array.from(raw)[0] || '';
-      const num = bedNumeric(pt.bed);
+      const g = String(pt.gender || '').trim();
       let title = '';
-      if (num >= 1 && num <= 15) title = '女士';
-      else if (num >= 16 && num <= 30) title = '先生';
+      if (g === '女' || g === 'F') {
+        title = '女士';
+      } else if (g === '男' || g === 'M') {
+        title = '先生';
+      } else if (pt.gender === undefined || pt.gender === null) {
+        // 兼容未設定性別之舊紀錄：若為 L2 固定 1-15 女床 / 16-30 男床則沿用舊規則
+        const sid = getPatientEffectiveSessionId(pt);
+        const meta = getSessionMeta(sid);
+        if (meta.isL2Fixed) {
+          const num = bedNumeric(pt.bed);
+          if (num >= 1 && num <= 15) title = '女士';
+          else if (num >= 16 && num <= 30) title = '先生';
+        }
+      }
       return surname ? `${surname}${title}` : '';
     }
     function maskName(name) {
@@ -3374,7 +3403,7 @@
     function createDemoPatients() {
       return [
         {
-          id: uid('pt'), bed: '17', name: '陳志強', therapist: '江',
+          id: uid('pt'), bed: '17', name: '陳志強', gender: '男', therapist: '江',
           side: 'L', aid: 'Frame', aidExtras: ['AFO'], assist: '1A',
           transportMode: '車', transportExtras: [],
           riskFall: false, riskBp: false, riskPacemaker: false,
@@ -3385,7 +3414,7 @@
           exercises: [makeEx('站立訓練', { mustDo: true }), makeEx('側臥抬腿', { note: '10下x3組' }), makeEx('Leg press')]
         },
         {
-          id: uid('pt'), bed: '21', name: '林淑儀', therapist: '馬',
+          id: uid('pt'), bed: '21', name: '林淑儀', gender: '女', therapist: '馬',
           side: 'R', aid: 'Quad', aidExtras: [], assist: '1A',
           transportMode: '車', transportExtras: [],
           riskFall: false, riskBp: true, riskPacemaker: false,
@@ -3396,7 +3425,7 @@
           exercises: [makeEx('藍平衡', { mustDo: true }), makeEx('NuStep'), makeEx('舉棍', { note: '2lb' })]
         },
         {
-          id: uid('pt'), bed: '25', name: '張美玲', therapist: '江',
+          id: uid('pt'), bed: '25', name: '張美玲', gender: '女', therapist: '江',
           side: 'Bi', aid: 'W/C', aidExtras: ['綁腳'], assist: '不宜行',
           transportMode: '企車', transportExtras: ['吊機', '雙人'],
           riskFall: true, riskBp: true, riskPacemaker: true,
@@ -3407,7 +3436,7 @@
           exercises: [makeEx('震震機', { mustDo: true }), makeEx('企車', { note: 'in standing w/c' }), makeEx('踏級(低)')]
         },
         {
-          id: uid('pt'), bed: '29', name: '李國明', therapist: '江',
+          id: uid('pt'), bed: '29', name: '李國明', gender: '男', therapist: '江',
           side: 'R', aid: 'Quad', aidExtras: ['Gaiter', 'AFO'], assist: '2A',
           transportMode: '企車', transportExtras: [],
           riskFall: true, riskBp: false, riskPacemaker: false,
@@ -4064,11 +4093,40 @@
       setTvPageSize(order[(order.indexOf(Number(state.tvPageSize)) + 1) % order.length]);
     }
 
-    function adjustTvFontScale(delta) {
-      const cur = Number(state.settings.tvFontScale || 1.0);
-      state.settings.tvFontScale = Math.min(1.4, Math.max(0.7, +(cur + delta).toFixed(2)));
-      persistState(true);
+    const TV_SCALE_MAIN_KEY = IS_TRIAL_SANDBOX ? 'rehab_gym_tv_scale_main_sandbox' : 'rehab_gym_tv_scale_main_v1';
+    const TV_SCALE_STANDALONE_KEY = IS_TRIAL_SANDBOX ? 'rehab_gym_tv_scale_tv_sandbox' : 'rehab_gym_tv_scale_tv_v1';
+
+    function isBigTvContext() {
+      return Boolean(isStandaloneTV || viewMode === 'tv');
+    }
+
+    function getActiveTvFontScale() {
+      const key = isBigTvContext() ? TV_SCALE_STANDALONE_KEY : TV_SCALE_MAIN_KEY;
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw !== null && raw !== '') {
+          const n = Number(raw);
+          if (isFinite(n) && n >= 0.6 && n <= 1.6) return n;
+        }
+      } catch (e) {}
+      const fallback = Number(state && state.settings && state.settings.tvFontScale);
+      return (isFinite(fallback) && fallback >= 0.6 && fallback <= 1.6) ? fallback : 1.0;
+    }
+
+    function setActiveTvFontScale(val) {
+      const clamped = Math.min(1.5, Math.max(0.65, +(Number(val) || 1.0).toFixed(2)));
+      const key = isBigTvContext() ? TV_SCALE_STANDALONE_KEY : TV_SCALE_MAIN_KEY;
+      try { localStorage.setItem(key, String(clamped)); } catch (e) {}
       renderWorkspace();
+    }
+
+    function adjustTvFontScale(delta) {
+      setActiveTvFontScale(getActiveTvFontScale() + delta);
+    }
+
+    function resetTvFontScale() {
+      setActiveTvFontScale(1.0);
+      showToast(isBigTvContext() ? '📺 已重設大電視縮放比例為 100%' : '💻 已重設主視窗預覽縮放比例為 100%');
     }
 
     function setTvPageSpeed(val) {
@@ -4151,6 +4209,8 @@
       document.getElementById('btnAudio').textContent = aText;
       document.getElementById('tvFloatAudio').textContent = aText;
       document.getElementById('floatPageLabel').textContent = Number(state.tvPageSize) > 0 ? `每頁 ${state.tvPageSize} 人` : '全部顯示';
+      const floatScaleEl = document.getElementById('floatTvScaleLabel');
+      if (floatScaleEl) floatScaleEl.textContent = `${Math.round(getActiveTvFontScale() * 100)}%`;
 
       if (isStandaloneTV || viewMode === 'tv') {
         ws.className = 'workspace mode-tv';
@@ -4479,14 +4539,15 @@
       const availH = (isStandaloneTV || viewMode === 'tv') ? (window.innerHeight - 64) : (window.innerHeight - 96);
       const rowH = Math.max(46, Math.floor((availH - (rowCount - 1) * 4) / rowCount));
 
-      const bedFont = Math.min(72, Math.max(24, Math.floor(rowH * 0.62)));
-      const symFont = Math.min(34, Math.max(14, Math.floor(bedFont * 0.46)));
-      const nameFont = Math.min(48, Math.max(19, Math.floor(rowH * 0.44)));
-      const mobFont = Math.min(28, Math.max(13, Math.floor(rowH * 0.27)));
-      const thFont = Math.min(34, Math.max(14, Math.floor(rowH * 0.34)));
-      const noteFont = Math.min(22, Math.max(12, Math.floor(rowH * 0.22)));
-      const timerFont = Math.min(54, Math.max(20, Math.floor(rowH * 0.46)));
-      const staffFont = Math.min(24, Math.max(12, Math.floor(rowH * 0.24)));
+      const tvFontScale = getActiveTvFontScale();
+      const bedFont = Math.min(84, Math.max(20, Math.floor(rowH * 0.62 * tvFontScale)));
+      const symFont = Math.min(40, Math.max(12, Math.floor(bedFont * 0.46)));
+      const nameFont = Math.min(58, Math.max(16, Math.floor(rowH * 0.44 * tvFontScale)));
+      const mobFont = Math.min(34, Math.max(11, Math.floor(rowH * 0.27 * tvFontScale)));
+      const thFont = Math.min(40, Math.max(12, Math.floor(rowH * 0.34 * tvFontScale)));
+      const noteFont = Math.min(26, Math.max(11, Math.floor(rowH * 0.22 * tvFontScale)));
+      const timerFont = Math.min(64, Math.max(18, Math.floor(rowH * 0.46 * tvFontScale)));
+      const staffFont = Math.min(28, Math.max(11, Math.floor(rowH * 0.24 * tvFontScale)));
 
       const curMeta = getCurrentSessionMeta();
       const hideBedCol = !curMeta.isL2Fixed;
@@ -4496,8 +4557,6 @@
         ? Math.round(nameFont * 3.6 + thFont * 1.3 + 28)
         : Math.round(nameFont * 3.3 + 12);
       const colMobW = Math.round(mobFont * 7.8 + 16);
-
-      const tvFontScale = Number(state.settings.tvFontScale || 1.0);
       const tvSpeedSec = Number(state.settings.pageIntervalSec || 3.0);
       const isUnstartedMode = (state.settings.tvPriorityMode || 'standard') === 'unstarted_first';
 
@@ -4553,10 +4612,10 @@
                 <button type="button" class="tv-ctrl-btn ${isUnstartedMode ? 'active' : ''}" onclick="toggleTvPriorityMode()">
                   ${isUnstartedMode ? '📌 未做優先' : '標準排序'}
                 </button>
-                <span>字體</span>
-                <button type="button" class="tv-ctrl-btn" onclick="adjustTvFontScale(-0.05)">A-</button>
-                <span class="tabular" style="min-width:36px; text-align:center;">${Math.round(tvFontScale * 100)}%</span>
-                <button type="button" class="tv-ctrl-btn" onclick="adjustTvFontScale(0.05)">A+</button>
+                <span>${isBigTvContext() ? '📺 大電視縮放' : '💻 主視窗縮放'}</span>
+                <button type="button" class="tv-ctrl-btn" onclick="adjustTvFontScale(-0.05)" title="縮小">A-</button>
+                <button type="button" class="tv-ctrl-btn tabular" style="min-width:44px; text-align:center;" onclick="resetTvFontScale()" title="點擊重設為 100%">${Math.round(tvFontScale * 100)}%</button>
+                <button type="button" class="tv-ctrl-btn" onclick="adjustTvFontScale(0.05)" title="放大">A+</button>
                 <span>過頁</span>
                 <select class="tv-ctrl-select tabular" onchange="setTvPageSpeed(this.value)">
                   <option value="0.5" ${Math.abs(tvSpeedSec - 0.5) < 0.05 ? "selected" : ""}>0.5s</option><option value="1.0" ${Math.abs(tvSpeedSec - 1.0) < 0.05 ? "selected" : ""}>1.0s</option><option value="1.5" ${Math.abs(tvSpeedSec - 1.5) < 0.05 ? "selected" : ""}>1.5s</option><option value="2.0" ${Math.abs(tvSpeedSec - 2.0) < 0.05 ? "selected" : ""}>2.0s</option><option value="2.5" ${Math.abs(tvSpeedSec - 2.5) < 0.05 ? "selected" : ""}>2.5s</option><option value="3.0" ${Math.abs(tvSpeedSec - 3.0) < 0.05 ? "selected" : ""}>3.0s</option><option value="3.5" ${Math.abs(tvSpeedSec - 3.5) < 0.05 ? "selected" : ""}>3.5s</option><option value="4.0" ${Math.abs(tvSpeedSec - 4.0) < 0.05 ? "selected" : ""}>4.0s</option><option value="4.5" ${Math.abs(tvSpeedSec - 4.5) < 0.05 ? "selected" : ""}>4.5s</option><option value="5.0" ${Math.abs(tvSpeedSec - 5.0) < 0.05 ? "selected" : ""}>5.0s</option>
@@ -5995,9 +6054,10 @@
           const cand = String(i).padStart(2, '0');
           if (!usedSlots.has(cand)) { nextSlot = cand; break; }
         }
+        const defaultGender = curSid === 'C3_S2' ? '女' : (curSid === 'C3_S3' ? '男' : '');
         uiCtx.draft = {
           id: uid('pt'), sessionId: curSid, ward: meta.isL2Fixed ? 'L2' : '', qrSlot: meta.isL2Fixed ? '' : nextSlot,
-          bed: '', name: '', therapist: s.therapists[0] || '',
+          bed: '', name: '', gender: defaultGender, therapist: s.therapists[0] || '',
           side: 'L', aid: s.aids[1] || s.aids[0] || 'Frame', aidExtras: [],
           assist: s.assists.includes('1A') ? '1A' : (s.assists[0] || ''),
           transportMode: '', transportExtras: [],
@@ -6040,12 +6100,30 @@
 
     function updateLiveMaskPreview() {
       const v = document.getElementById('edName').value.trim();
-      document.getElementById('edMaskLive').textContent = v ? `(大電視及雲端：${maskName(v)})` : '';
+      if (!v) {
+        document.getElementById('edMaskLive').textContent = '';
+        return;
+      }
+      const previewPt = Object.assign({}, uiCtx.draft || {}, {
+        name: v,
+        bed: document.getElementById('edBed')?.value.trim() || (uiCtx.draft && uiCtx.draft.bed) || ''
+      });
+      const qrTitle = getSurnameTitle(previewPt);
+      document.getElementById('edMaskLive').textContent = `(大電視：${maskName(v)}${qrTitle ? `｜QR 稱呼：${qrTitle}` : ''})`;
     }
 
     function renderEditorChips() {
       const d = uiCtx.draft;
       const s = state.settings;
+      const curGender = d.gender !== undefined ? String(d.gender) : '';
+      const genderEl = document.getElementById('edGenderChips');
+      if (genderEl) {
+        genderEl.innerHTML = [
+          { v: '男', t: '👨 男 (先生)' },
+          { v: '女', t: '👩 女 (女士)' },
+          { v: '', t: '不顯示稱呼' }
+        ].map(o => `<button type="button" class="chip ${curGender === o.v ? 'selected' : ''}" onclick="uiCtx.draft.gender='${o.v}'; renderEditorChips(); updateLiveMaskPreview();">${o.t}</button>`).join('');
+      }
       document.getElementById('edAttendanceChips').innerHTML = [
         { v: 'present', t: '今日出席' }, { v: 'absent', t: '請假・檢查' }, { v: 'discharged', t: '已出院' }
       ].map(o => `<button class="chip ${d.attendance === o.v ? 'selected' : ''}" onclick="uiCtx.draft.attendance='${o.v}'; renderEditorChips();">${o.t}</button>`).join('');
@@ -6377,6 +6455,7 @@
 
       if (!bed || !name) { showToast('請填寫床號與名稱'); return; }
       d.bed = bed; d.name = name;
+      d.gender = d.gender !== undefined ? String(d.gender) : '';
       if (customT) d.therapist = customT;
       d.specialNote = document.getElementById('edSpecialNote').value.trim();
       d.showNoteOnTv = document.getElementById('edShowNoteTv').checked;
