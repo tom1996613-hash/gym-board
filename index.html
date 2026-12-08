@@ -1187,6 +1187,25 @@
       margin-top: 6px; background: #f5f3ff; border: 1px solid #c4b5fd; border-radius: 6px;
       padding: 5px 9px; font-size: 12px; color: #4c1d95; display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
+
+    .rep-mode-bar {
+      background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px;
+      padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .rep-mode-btn {
+      padding: 5px 11px; border-radius: 7px; font-size: 12.5px; font-weight: 800;
+      background: #ffffff; border: 1.5px solid #cbd5e1; color: #334155;
+    }
+    .rep-mode-btn:hover { border-color: #0f4c81; color: #0f4c81; }
+    .rep-mode-btn.active { background: #0f4c81; border-color: #0f4c81; color: #ffffff; }
+    .rep-doc-wrap {
+      margin-top: 6px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px;
+      padding: 6px 9px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    }
+    .rep-doc-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #0f172a;
+      white-space: pre-line; word-break: break-word; flex: 1;
+    }
   </style>
 </head>
 <body>
@@ -4126,7 +4145,35 @@
 
     function resetTvFontScale() {
       setActiveTvFontScale(1.0);
-      showToast(isBigTvContext() ? '📺 已重設大電視縮放比例為 100%' : '💻 已重設主視窗預覽縮放比例為 100%');
+      showToast(isBigTvContext() ? '📺 已重設大電視縮放比例為 100%' : '💻 已重設主視窗電視預覽縮放為 100%');
+    }
+
+    const PC_ZOOM_KEY = IS_TRIAL_SANDBOX ? 'rehab_gym_pc_zoom_sandbox' : 'rehab_gym_pc_zoom_v1';
+
+    function getActivePcZoomScale() {
+      try {
+        const raw = localStorage.getItem(PC_ZOOM_KEY);
+        if (raw !== null && raw !== '') {
+          const n = Number(raw);
+          if (isFinite(n) && n >= 0.75 && n <= 1.6) return n;
+        }
+      } catch (e) {}
+      return 1.0;
+    }
+
+    function setActivePcZoomScale(val) {
+      const clamped = Math.min(1.6, Math.max(0.75, +(Number(val) || 1.0).toFixed(2)));
+      try { localStorage.setItem(PC_ZOOM_KEY, String(clamped)); } catch (e) {}
+      renderWorkspace();
+    }
+
+    function adjustPcZoomScale(delta) {
+      setActivePcZoomScale(getActivePcZoomScale() + delta);
+    }
+
+    function resetPcZoomScale() {
+      setActivePcZoomScale(1.0);
+      showToast('💻 已重設主控台字體縮放為 100%');
     }
 
     function setTvPageSpeed(val) {
@@ -4213,19 +4260,23 @@
       if (floatScaleEl) floatScaleEl.textContent = `${Math.round(getActiveTvFontScale() * 100)}%`;
 
       if (isStandaloneTV || viewMode === 'tv') {
+        ws.style.zoom = '';
         ws.className = 'workspace mode-tv';
         ws.innerHTML = renderTVBoard();
       } else if (viewMode === 'pc') {
         ws.className = 'workspace mode-pc';
+        ws.style.zoom = String(getActivePcZoomScale());
         ws.innerHTML = renderPCConsole();
       } else {
+        ws.style.zoom = '';
         const pcPane = ws.querySelector('.split-pane-pc');
         const pcScroll = pcPane ? pcPane.scrollTop : 0;
+        const pcZoom = getActivePcZoomScale();
         ws.className = 'workspace mode-split';
         ws.innerHTML = `
-          <section class="split-pane split-pane-pc">
+          <section class="split-pane split-pane-pc" style="zoom:${pcZoom};">
             <div class="pane-banner" style="margin:-10px -12px 9px -12px;">
-              <span>💻 電腦操作台</span>
+              <span>💻 電腦操作台 (${Math.round(pcZoom * 100)}%)</span>
               <span>今日排程</span>
             </div>
             ${renderPCConsole()}
@@ -4994,12 +5045,18 @@
           </div>
           ${dutyDrawerHtml}
           <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding-top:5px; border-top:1px dashed #e2e8f0;">
-            <span style="font-size:11.5px; font-weight:800; color:#475569;">📊 主控頁面病人排序：</span>
-            <div style="display:flex; flex-wrap:wrap; gap:4px;">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:5px;">
+              <span style="font-size:11.5px; font-weight:800; color:#475569;">📊 排序：</span>
               <button class="seg-btn ${pcSortMode === 'unassigned_first' ? 'active' : ''}" onclick="setPcSortMode('unassigned_first')">📝 未設定運動優先</button>
               <button class="seg-btn ${pcSortMode === 'custom' ? 'active' : ''}" onclick="setPcSortMode('custom')">↕️ 指定順序</button>
               <button class="seg-btn ${pcSortMode === 'clinical' ? 'active' : ''}" onclick="setPcSortMode('clinical')">排程順序</button>
               <button class="seg-btn ${pcSortMode === 'transport' ? 'active' : ''}" onclick="setPcSortMode('transport')">接送次序</button>
+            </div>
+            <div style="display:inline-flex; align-items:center; gap:4px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:7px; padding:2px 6px;" title="主控台字體獨立縮放（不影響大電視）">
+              <span style="font-size:11px; font-weight:800; color:#334155;">💻 主控字體</span>
+              <button type="button" class="seg-btn" style="padding:2px 6px;" onclick="adjustPcZoomScale(-0.05)">A-</button>
+              <button type="button" class="seg-btn tabular" style="padding:2px 6px; min-width:42px;" onclick="resetPcZoomScale()" title="點擊重設為 100%">${Math.round(getActivePcZoomScale() * 100)}%</button>
+              <button type="button" class="seg-btn" style="padding:2px 6px;" onclick="adjustPcZoomScale(0.05)">A+</button>
             </div>
           </div>
         </div>
@@ -6979,6 +7036,46 @@
       return lines.join('\n');
     }
 
+    let reportContentMode = 'all'; // 'all' | 'doc_only' | 'data_only'
+
+    function setReportContentMode(mode) {
+      reportContentMode = ['all', 'doc_only', 'data_only'].includes(mode) ? mode : 'all';
+      openReportModal();
+    }
+
+    function getReportContentModeLabel(mode = reportContentMode) {
+      if (mode === 'doc_only') return '只顯示 Documentation';
+      if (mode === 'data_only') return '只顯示實質運動數據及備註';
+      return '完整內容（數據＋備註＋Documentation）';
+    }
+
+    function copySinglePatientDoc(ptId, btnEl) {
+      const pt = state.patients.find(p => p.id === ptId);
+      if (!pt) return;
+      const docText = generateEnglishDocumentation(pt);
+      const done = () => {
+        if (btnEl) {
+          const orig = btnEl.textContent;
+          btnEl.textContent = '✓ 已複製';
+          setTimeout(() => { btnEl.textContent = orig; }, 1400);
+        }
+        showToast(`📋 已複製 ${pt.bed}號床英文 Documentation`);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(docText).then(done).catch(() => {
+          const ta = document.createElement('textarea');
+          ta.value = docText;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta);
+          done();
+        });
+      } else {
+        done();
+      }
+    }
+
     function getReportGroupsByScope(therapistScope = 'ALL') {
       const presentPts = state.patients.filter(p => p.attendance === 'present' && isPatientInSelectedSession(p));
       const allTherapists = Array.from(new Set(presentPts.map(p => p.therapist || '未指派')));
@@ -6995,7 +7092,7 @@
       })).filter(g => g.patients.length > 0);
     }
 
-    function buildCompactMobileReportText(therapistScope = 'ALL') {
+    function buildCompactMobileReportText(therapistScope = 'ALL', contentMode = reportContentMode) {
       const curMeta = getCurrentSessionMeta();
       const groups = getReportGroupsByScope(therapistScope);
       const scopeLabel = (therapistScope && therapistScope !== 'ALL') ? `負責治療師：${therapistScope}` : '整頁（全部治療師）';
@@ -7003,6 +7100,7 @@
       const out = [
         `【復康運動室運動紀錄】${todayISO()}（${weekdayZh()}）`,
         `場地：${curMeta.location} ${curMeta.label}｜範圍：${scopeLabel}（共 ${totalPts} 位）`,
+        `顯示模式：${getReportContentModeLabel(contentMode)}`,
         '========================================'
       ];
 
@@ -7014,35 +7112,52 @@
           const ptMeta = getSessionMeta(getPatientEffectiveSessionId(pt));
           const bedLabel = (!ptMeta.isL2Fixed && pt.ward) ? `${pt.ward}-${pt.bed}號床` : `${pt.bed}號床`;
           const aidFull = [pt.aid, ...(pt.aidExtras || [])].filter(Boolean).join('+');
+
+          if (contentMode === 'doc_only') {
+            out.push(`\n[Bed ${bedLabel} ${pt.name}]`);
+            out.push(generateEnglishDocumentation(pt));
+            return;
+          }
+
           const exSummary = pt.exercises
             .filter(ex => isScheduledToday(ex.schedule))
             .map(ex => {
               const m = computeExMetrics(ex, pt);
               const minsStr = ex.status === 'pending' ? '' : ` ${secToWholeMin(m.elapsedSec)}m`;
-              return `${ex.name}[${stMap[ex.status] || ex.status}${minsStr}]`;
+              const notePart = ex.note ? `(${ex.note})` : '';
+              const earlyPart = ex.status === 'early_stopped' && (ex.earlyReason || ex.earlyNote)
+                ? `{${[ex.earlyReason, ex.earlyNote].filter(Boolean).join('/')}}`
+                : '';
+              return `${ex.name}${notePart}[${stMap[ex.status] || ex.status}${minsStr}]${earlyPart}`;
             })
             .join('、') || '無器械項目';
           const walkStr = (pt.walkLogs || []).length
             ? pt.walkLogs.map(w => `${w.dist}m`).join('+')
             : '未做';
+          const allBps = getAllPatientBpsOrdered(pt);
+          const bpStr = allBps.length
+            ? allBps.map(b => `${b.time ? b.time + ' ' : ''}${b.label} ${b.sbp}/${b.dbp} HR${b.hr}`).join(' → ')
+            : '';
 
-          out.push(`
-[${bedLabel} ${pt.name}] (${pt.side} / ${aidFull} / ${pt.assist})`);
-          out.push(`摘要：${exSummary}｜步行：${walkStr}`);
-          if (pt.dailyPostNote && pt.dailyPostNote.trim()) {
-            out.push(`運動後備註：${pt.dailyPostNote.trim()}`);
+          out.push(`\n[${bedLabel} ${pt.name}] (${pt.side} / ${aidFull} / ${pt.assist})`);
+          out.push(`運動數據：${exSummary}｜步行：${walkStr}`);
+          if (bpStr) out.push(`血壓脈搏：${bpStr}`);
+          if (pt.specialNote && pt.specialNote.trim()) out.push(`特別備註：${pt.specialNote.trim()}`);
+          if (pt.dailyPostNote && pt.dailyPostNote.trim()) out.push(`運動後備註：${pt.dailyPostNote.trim()}`);
+          if (contentMode === 'all') {
+            out.push(generateEnglishDocumentation(pt));
           }
-          out.push(generateEnglishDocumentation(pt));
         });
       });
 
       return out.join('\n');
     }
 
-    function buildCompactMobileReportHtml(therapistScope = 'ALL') {
+    function buildCompactMobileReportHtml(therapistScope = 'ALL', contentMode = reportContentMode) {
       const curMeta = getCurrentSessionMeta();
       const groups = getReportGroupsByScope(therapistScope);
       const scopeLabel = (therapistScope && therapistScope !== 'ALL') ? `${therapistScope}` : '全部治療師';
+      const modeLabel = getReportContentModeLabel(contentMode);
       const totalPts = groups.reduce((s, g) => s + g.patients.length, 0);
       const stMap = { completed: '完成', early_stopped: '提早', running: '進行中', paused: '暫停', pending: '未做' };
       const allDocBlocks = [];
@@ -7071,14 +7186,322 @@
             return `<tr><td><b>${esc(ex.name)}</b>${ex.note ? ` <span class="m">${esc(ex.note)}</span>` : ''}</td><td>${stMap[ex.status] || ex.status}</td><td>${ex.status === 'pending' ? '-' : secToWholeMin(m.elapsedSec) + 'm'}</td><td>${esc(staffStr || '-')}</td></tr>${extra ? `<tr><td colspan="4" class="w">⚠ ${esc(extra)}</td></tr>` : ''}`;
           }).join('');
 
-          return `<div class="c"><div class="ch"><div><b>${esc(bedLabel)}號床 ${esc(pt.name)}</b> <span class="tg">${esc(pt.side)} · ${esc(aidFull)} · ${esc(pt.assist)}</span>${r.label !== '一般' ? ` <span class="rk">${esc(r.label)}</span>` : ''}</div><button class="cp" onclick="cpOne(this)">📋 複製</button></div><table><thead><tr><th>項目</th><th>狀態</th><th>時間</th><th>助理</th></tr></thead><tbody>${exRows}<tr><td><b>🚶 步行</b></td><td>${(pt.walkLogs || []).length ? '完成' : '未做'}</td><td colspan="2">${esc(walkLine)}</td></tr></tbody></table>${allBps.length ? `<div class="bp">💓 ${allBps.map(b => `${esc(b.time || '')} ${esc(b.label)} ${esc(b.sbp)}/${esc(b.dbp)} HR${esc(b.hr)}`).join(' → ')}</div>` : ''}${pt.dailyPostNote && pt.dailyPostNote.trim() ? `<div class="pn">📝 運動後備註：${esc(pt.dailyPostNote.trim())}</div>` : ''}<pre class="dc">${esc(docText)}</pre></div>`;
+          const dataSectionHtml = contentMode !== 'doc_only' ? `
+            <table><thead><tr><th>項目</th><th>狀態</th><th>時間</th><th>助理</th></tr></thead><tbody>${exRows}<tr><td><b>🚶 步行</b></td><td>${(pt.walkLogs || []).length ? '完成' : '未做'}</td><td colspan="2">${esc(walkLine)}</td></tr></tbody></table>
+            ${allBps.length ? `<div class="bp">💓 ${allBps.map(b => `${esc(b.time || '')} ${esc(b.label)} ${esc(b.sbp)}/${esc(b.dbp)} HR${esc(b.hr)}`).join(' → ')}</div>` : ''}
+            ${pt.specialNote && pt.specialNote.trim() ? `<div class="sn">📌 特別注意事項：${esc(pt.specialNote.trim())}</div>` : ''}
+            ${pt.dailyPostNote && pt.dailyPostNote.trim() ? `<div class="pn">📝 運動後備註：${esc(pt.dailyPostNote.trim())}</div>` : ''}
+          ` : '';
+
+          const docSectionHtml = contentMode !== 'data_only' ? `<pre class="dc">${esc(docText)}</pre>` : '';
+
+          return `<div class="c"><div class="ch"><div><b>${esc(bedLabel)}號床 ${esc(pt.name)}</b> <span class="tg">${esc(pt.side)} · ${esc(aidFull)} · ${esc(pt.assist)}</span>${r.label !== '一般' ? ` <span class="rk">${esc(r.label)}</span>` : ''}</div>${contentMode !== 'data_only' ? `<button class="cp" onclick="cpOne(this)">📋 複製</button>` : ''}</div>${dataSectionHtml}${docSectionHtml}</div>`;
         }).join('');
 
         return `<section class="g"><div class="gh" style="background:${g.color};">主診治療師：${esc(g.therapist)}（${g.patients.length} 位）</div>${cards}</section>`;
       }).join('');
 
       const allDocStr = allDocBlocks.join('\n\n');
-      return `<!DOCTYPE html><html lang="zh-HK"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>運動紀錄_${esc(scopeLabel)}_${todayISO()}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;background:#f1f5f9;color:#0f172a;padding:10px;max-width:760px;margin:0 auto;font-size:14px;line-height:1.45}.top{background:#0f172a;color:#fff;padding:12px;border-radius:10px;margin-bottom:10px}.top h1{font-size:16px;margin-bottom:4px}.sub{font-size:12px;color:#cbd5e1}.bar{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.btn{background:#0284c7;color:#fff;border:0;border-radius:7px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer}.g{background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;margin-bottom:12px}.gh{color:#fff;padding:8px 12px;font-weight:800;font-size:14px}.c{padding:10px 12px;border-top:1px solid #e2e8f0}.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;flex-wrap:wrap}.tg{font-size:12px;color:#475569;font-weight:600}.rk{font-size:11px;color:#b91c1c;font-weight:800;background:#fee2e2;padding:1px 6px;border-radius:4px}.cp{background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;border-radius:6px;padding:4px 9px;font-size:12px;font-weight:800;cursor:pointer}table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{padding:4px 5px;border-bottom:1px solid #f1f5f9;text-align:left}th{background:#f8fafc;color:#475569}.m{color:#64748b;font-size:11.5px}.w{color:#b91c1c;font-size:11.5px;background:#fef2f2}.bp{margin-top:6px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:6px;padding:5px 8px;font-size:12px}.pn{margin-top:6px;background:#f5f3ff;border:1px solid #c4b5fd;color:#4c1d95;border-radius:6px;padding:5px 8px;font-size:12px;font-weight:700;white-space:pre-wrap}.dc{margin-top:6px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:7px 8px;font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre-wrap;word-break:break-word}#all{display:none}</style></head><body><div class="top"><h1>復康運動室運動紀錄（${esc(scopeLabel)}）</h1><div class="sub">${todayISO()}（${weekdayZh()}）｜${esc(curMeta.location)} ${esc(curMeta.label)}｜共 ${totalPts} 位</div><div class="bar"><button class="btn" onclick="cpAll(this)">📋 一鍵複製全部英文紀錄</button></div></div>${bodyBlocks || '<div class="c">暫無紀錄</div>'}<textarea id="all">${esc(allDocStr)}</textarea><script>function cpTxt(t,b){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>ok(b)).catch(()=>fb(t,b))}else{fb(t,b)}}function fb(t,b){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok(b)}catch(e){}document.body.removeChild(a)}function ok(b){var o=b.textContent;b.textContent='✓ 已複製';setTimeout(()=>b.textContent=o,1400)}function cpOne(b){var p=b.closest('.c').querySelector('.dc');if(p)cpTxt(p.textContent,b)}function cpAll(b){cpTxt(document.getElementById('all').value,b)}<\/script></body></html>`;
+      return `<!DOCTYPE html><html lang="zh-HK"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>運動紀錄_${esc(scopeLabel)}_${todayISO()}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;background:#f1f5f9;color:#0f172a;padding:10px;max-width:760px;margin:0 auto;font-size:14px;line-height:1.45}.top{background:#0f172a;color:#fff;padding:12px;border-radius:10px;margin-bottom:10px}.top h1{font-size:16px;margin-bottom:4px}.sub{font-size:12px;color:#cbd5e1}.bar{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.btn{background:#0284c7;color:#fff;border:0;border-radius:7px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer}.g{background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;margin-bottom:12px}.gh{color:#fff;padding:8px 12px;font-weight:800;font-size:14px}.c{padding:10px 12px;border-top:1px solid #e2e8f0}.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;flex-wrap:wrap}.tg{font-size:12px;color:#475569;font-weight:600}.rk{font-size:11px;color:#b91c1c;font-weight:800;background:#fee2e2;padding:1px 6px;border-radius:4px}.cp{background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;border-radius:6px;padding:4px 9px;font-size:12px;font-weight:800;cursor:pointer}table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{padding:4px 5px;border-bottom:1px solid #f1f5f9;text-align:left}th{background:#f8fafc;color:#475569}.m{color:#64748b;font-size:11.5px}.w{color:#b91c1c;font-size:11.5px;background:#fef2f2}.bp{margin-top:6px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:6px;padding:5px 8px;font-size:12px}.sn{margin-top:6px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:6px;padding:5px 8px;font-size:12px;font-weight:700}.pn{margin-top:6px;background:#f5f3ff;border:1px solid #c4b5fd;color:#4c1d95;border-radius:6px;padding:5px 8px;font-size:12px;font-weight:700;white-space:pre-wrap}.dc{margin-top:6px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:7px 8px;font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre-wrap;word-break:break-word}#all{display:none}</style></head><body><div class="top"><h1>復康運動室運動紀錄（${esc(scopeLabel)}）</h1><div class="sub">${todayISO()}（${weekdayZh()}）｜${esc(curMeta.location)} ${esc(curMeta.label)}｜共 ${totalPts} 位｜${esc(modeLabel)}</div>${contentMode !== 'data_only' ? `<div class="bar"><button class="btn" onclick="cpAll(this)">📋 一鍵複製全部英文紀錄</button></div>` : ''}</div>${bodyBlocks || '<div class="c">暫無紀錄</div>'}<textarea id="all">${esc(allDocStr)}</textarea><script>function cpTxt(t,b){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>ok(b)).catch(()=>fb(t,b))}else{fb(t,b)}}function fb(t,b){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok(b)}catch(e){}document.body.removeChild(a)}function ok(b){var o=b.textContent;b.textContent='✓ 已複製';setTimeout(()=>b.textContent=o,1400)}function cpOne(b){var p=b.closest('.c').querySelector('.dc');if(p)cpTxt(p.textContent,b)}function cpAll(b){cpTxt(document.getElementById('all').value,b)}<\/script></body></html>`;
+    }
+
+    function wrapCanvasLines(ctx, text, maxWidth) {
+      const result = [];
+      const paragraphs = String(text || '').split('\n');
+      paragraphs.forEach(para => {
+        if (!para) {
+          result.push('');
+          return;
+        }
+        let line = '';
+        for (const ch of Array.from(para)) {
+          const test = line + ch;
+          if (ctx.measureText(test).width > maxWidth && line.length > 0) {
+            result.push(line);
+            line = ch;
+          } else {
+            line = test;
+          }
+        }
+        if (line) result.push(line);
+      });
+      return result;
+    }
+
+    function drawRoundRectCanvas(ctx, x, y, w, h, r) {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    }
+
+    function renderReportToCanvas(therapistScope = 'ALL', contentMode = reportContentMode) {
+      const curMeta = getCurrentSessionMeta();
+      const groups = getReportGroupsByScope(therapistScope);
+      const scopeLabel = (therapistScope && therapistScope !== 'ALL') ? `負責治療師：${therapistScope}` : '全部治療師';
+      const modeLabel = getReportContentModeLabel(contentMode);
+      const totalPts = groups.reduce((s, g) => s + g.patients.length, 0);
+
+      const W = 780;
+      const PAD = 18;
+      const CARD_W = W - PAD * 2;
+      const INNER_W = CARD_W - 28;
+      const SANS = '"PingFang HK", "Microsoft JhengHei", -apple-system, sans-serif';
+      const MONO = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
+
+      const measureCanvas = document.createElement('canvas');
+      const mCtx = measureCanvas.getContext('2d');
+      const stMap = { completed: '完成', early_stopped: '提早結束', running: '進行中', paused: '暫停', pending: '未做' };
+
+      // Pre-compute layout blocks & total height
+      const preparedGroups = groups.map(g => {
+        const ptLayouts = g.patients.map(pt => {
+          const r = getRiskInfo(pt);
+          const ptMeta = getSessionMeta(getPatientEffectiveSessionId(pt));
+          const bedLabel = (!ptMeta.isL2Fixed && pt.ward) ? `${pt.ward}-${pt.bed}號床` : `${pt.bed}號床`;
+          const aidFull = [pt.aid, ...(pt.aidExtras || [])].filter(Boolean).join(' + ');
+          const subMeta = `${pt.side} · ${aidFull} · ${pt.assist}${r.label !== '一般' ? ' · ' + r.label : ''}`;
+
+          let yOff = 44; // header height inside card
+          const sections = [];
+
+          if (contentMode !== 'doc_only') {
+            const trackStaff = isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt));
+            const doneEx = pt.exercises.filter(ex => isScheduledToday(ex.schedule));
+            const exLines = doneEx.map(ex => {
+              const m = computeExMetrics(ex, pt);
+              const staffStr = trackStaff
+                ? formatStaffList(ex.endStaffList && ex.endStaffList.length ? ex.endStaffList : ex.startStaffList)
+                : '';
+              const timeStr = ex.status === 'pending' ? '未做' : `${stMap[ex.status] || ex.status} ${secToWholeMin(m.elapsedSec)}m`;
+              const extra = [ex.earlyReason, ex.earlyNote].filter(Boolean).join('/');
+              return `• ${ex.name}${ex.note ? ` (${ex.note})` : ''} — ${timeStr}${staffStr ? ` [${staffStr}]` : ''}${extra ? ` ⚠${extra}` : ''}`;
+            });
+            const walkLine = (pt.walkLogs || []).length
+              ? `• 步行訓練 — 完成 ${pt.walkLogs.map(w => `${w.dist}m${w.time ? '(' + w.time + ')' : ''}`).join(' + ')}`
+              : '• 步行訓練 — 未做';
+            exLines.push(walkLine);
+
+            mCtx.font = `600 13.5px ${SANS}`;
+            const wrappedEx = [];
+            exLines.forEach(l => wrappedEx.push(...wrapCanvasLines(mCtx, l, INNER_W - 16)));
+            const exBoxH = wrappedEx.length * 20 + 14;
+            sections.push({ type: 'ex', lines: wrappedEx, y: yOff, h: exBoxH });
+            yOff += exBoxH + 8;
+
+            const allBps = getAllPatientBpsOrdered(pt);
+            if (allBps.length) {
+              const bpStr = '💓 血壓：' + allBps.map(b => `${b.time ? b.time + ' ' : ''}${b.label} ${b.sbp}/${b.dbp} HR${b.hr}`).join(' → ');
+              mCtx.font = `700 13px ${SANS}`;
+              const wrappedBp = wrapCanvasLines(mCtx, bpStr, INNER_W - 18);
+              const bpH = wrappedBp.length * 19 + 12;
+              sections.push({ type: 'bp', lines: wrappedBp, y: yOff, h: bpH });
+              yOff += bpH + 8;
+            }
+
+            if (pt.specialNote && pt.specialNote.trim()) {
+              mCtx.font = `700 13px ${SANS}`;
+              const wrappedSn = wrapCanvasLines(mCtx, `📌 特別備註：${pt.specialNote.trim()}`, INNER_W - 18);
+              const snH = wrappedSn.length * 19 + 12;
+              sections.push({ type: 'sn', lines: wrappedSn, y: yOff, h: snH });
+              yOff += snH + 8;
+            }
+
+            if (pt.dailyPostNote && pt.dailyPostNote.trim()) {
+              mCtx.font = `700 13.5px ${SANS}`;
+              const wrappedPn = wrapCanvasLines(mCtx, `📝 運動後備註：${pt.dailyPostNote.trim()}`, INNER_W - 18);
+              const pnH = wrappedPn.length * 20 + 12;
+              sections.push({ type: 'pn', lines: wrappedPn, y: yOff, h: pnH });
+              yOff += pnH + 8;
+            }
+          }
+
+          if (contentMode !== 'data_only') {
+            const docText = generateEnglishDocumentation(pt);
+            mCtx.font = `600 13px ${MONO}`;
+            const wrappedDoc = wrapCanvasLines(mCtx, docText, INNER_W - 20);
+            const docH = wrappedDoc.length * 19 + 16;
+            sections.push({ type: 'doc', lines: wrappedDoc, y: yOff, h: docH });
+            yOff += docH + 8;
+          }
+
+          return {
+            pt,
+            r,
+            bedLabel,
+            subMeta,
+            sections,
+            cardH: yOff + 6
+          };
+        });
+
+        const groupH = 38 + ptLayouts.reduce((s, p) => s + p.cardH + 10, 0);
+        return { therapist: g.therapist, color: g.color, count: g.patients.length, ptLayouts, groupH };
+      });
+
+      const HEADER_H = 92;
+      const totalH = Math.min(14000, HEADER_H + 16 + preparedGroups.reduce((s, g) => s + g.groupH + 12, 0) + 18);
+
+      const DPR = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = W * DPR;
+      canvas.height = totalH * DPR;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(DPR, DPR);
+
+      // Background
+      ctx.fillStyle = '#eef2f6';
+      ctx.fillRect(0, 0, W, totalH);
+
+      // Header Banner
+      ctx.fillStyle = '#0f172a';
+      drawRoundRectCanvas(ctx, PAD, 14, CARD_W, HEADER_H - 14, 12);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 19px ${SANS}`;
+      ctx.fillText(`復康運動室運動紀錄（${scopeLabel}）`, PAD + 16, 42);
+
+      ctx.fillStyle = '#93c5fd';
+      ctx.font = `700 13px ${SANS}`;
+      ctx.fillText(`${todayISO()}（${weekdayZh()}）｜${curMeta.location} ${curMeta.label}｜共 ${totalPts} 位出席`, PAD + 16, 65);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = `700 12.5px ${SANS}`;
+      ctx.fillText(`顯示內容：${modeLabel}`, PAD + 16, 84);
+
+      let curY = HEADER_H + 14;
+
+      preparedGroups.forEach(g => {
+        // Therapist Group Header
+        ctx.fillStyle = g.color || '#0f4c81';
+        drawRoundRectCanvas(ctx, PAD, curY, CARD_W, 34, 9);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 15px ${SANS}`;
+        ctx.fillText(`主診治療師：${g.therapist}（共 ${g.count} 位病人）`, PAD + 14, curY + 22);
+        curY += 42;
+
+        g.ptLayouts.forEach(item => {
+          // Patient Card
+          ctx.fillStyle = '#ffffff';
+          drawRoundRectCanvas(ctx, PAD, curY, CARD_W, item.cardH, 10);
+          ctx.fill();
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // Left Risk Stripe
+          ctx.fillStyle = item.r.cls === 'risk-both' ? '#be123c'
+            : (item.r.cls === 'risk-fall' ? '#d97706'
+              : (item.r.cls === 'risk-bp' ? '#0284c7' : '#94a3b8'));
+          ctx.fillRect(PAD + 1, curY + 6, 5, item.cardH - 12);
+
+          // Bed & Name
+          ctx.fillStyle = '#0f172a';
+          ctx.font = `900 16px ${SANS}`;
+          const titleStr = `${item.bedLabel}  ${item.pt.name}`;
+          ctx.fillText(titleStr, PAD + 16, curY + 26);
+
+          const titleW = ctx.measureText(titleStr).width;
+          ctx.fillStyle = '#475569';
+          ctx.font = `700 13px ${SANS}`;
+          ctx.fillText(item.subMeta, PAD + 26 + titleW, curY + 26);
+
+          // Sections inside card
+          item.sections.forEach(sec => {
+            const bx = PAD + 14;
+            const by = curY + sec.y;
+            if (sec.type === 'ex') {
+              ctx.fillStyle = '#f8fafc';
+              drawRoundRectCanvas(ctx, bx, by, INNER_W, sec.h, 7);
+              ctx.fill();
+              ctx.fillStyle = '#0f172a';
+              ctx.font = `600 13.5px ${SANS}`;
+              sec.lines.forEach((ln, li) => ctx.fillText(ln, bx + 10, by + 19 + li * 20));
+            } else if (sec.type === 'bp') {
+              ctx.fillStyle = '#eff6ff';
+              drawRoundRectCanvas(ctx, bx, by, INNER_W, sec.h, 7);
+              ctx.fill();
+              ctx.strokeStyle = '#93c5fd';
+              ctx.lineWidth = 1;
+              ctx.stroke();
+              ctx.fillStyle = '#1e3a8a';
+              ctx.font = `700 13px ${SANS}`;
+              sec.lines.forEach((ln, li) => ctx.fillText(ln, bx + 10, by + 18 + li * 19));
+            } else if (sec.type === 'sn') {
+              ctx.fillStyle = '#fff7ed';
+              drawRoundRectCanvas(ctx, bx, by, INNER_W, sec.h, 7);
+              ctx.fill();
+              ctx.strokeStyle = '#fdba74';
+              ctx.lineWidth = 1;
+              ctx.stroke();
+              ctx.fillStyle = '#9a3412';
+              ctx.font = `700 13px ${SANS}`;
+              sec.lines.forEach((ln, li) => ctx.fillText(ln, bx + 10, by + 18 + li * 19));
+            } else if (sec.type === 'pn') {
+              ctx.fillStyle = '#f5f3ff';
+              drawRoundRectCanvas(ctx, bx, by, INNER_W, sec.h, 7);
+              ctx.fill();
+              ctx.strokeStyle = '#c4b5fd';
+              ctx.lineWidth = 1;
+              ctx.stroke();
+              ctx.fillStyle = '#4c1d95';
+              ctx.font = `800 13.5px ${SANS}`;
+              sec.lines.forEach((ln, li) => ctx.fillText(ln, bx + 10, by + 19 + li * 20));
+            } else if (sec.type === 'doc') {
+              ctx.fillStyle = '#f1f5f9';
+              drawRoundRectCanvas(ctx, bx, by, INNER_W, sec.h, 7);
+              ctx.fill();
+              ctx.strokeStyle = '#94a3b8';
+              ctx.lineWidth = 1;
+              ctx.stroke();
+              ctx.fillStyle = '#0f172a';
+              ctx.font = `600 13px ${MONO}`;
+              sec.lines.forEach((ln, li) => ctx.fillText(ln, bx + 10, by + 20 + li * 19));
+            }
+          });
+
+          curY += item.cardH + 10;
+        });
+
+        curY += 6;
+      });
+
+      return canvas;
+    }
+
+    function downloadMobileReportImage(therapistScope = 'ALL') {
+      const groups = getReportGroupsByScope(therapistScope);
+      if (!groups.length) { showToast('目前範圍暫無出席病人紀錄'); return; }
+      const curMeta = getCurrentSessionMeta();
+      const scopeTag = (therapistScope && therapistScope !== 'ALL') ? therapistScope : '整頁';
+      const modeTag = reportContentMode === 'doc_only' ? 'Doc' : (reportContentMode === 'data_only' ? '數據備註' : '完整');
+      const safeName = `運動紀錄_${curMeta.location}_${curMeta.shortLabel}_${scopeTag}_${modeTag}_${todayISO()}.png`.replace(/[\s/\\:*?"<>|]+/g, '_');
+
+      showToast('🖼️ 正在生成高清運動紀錄相片...');
+      const canvas = renderReportToCanvas(therapistScope, reportContentMode);
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          showToast('❌ 生成相片失敗，請改用網頁或純文字版');
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = safeName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        const kb = (blob.size / 1024).toFixed(0);
+        showToast(`🖼️ 已下載「${scopeTag}」高清相片 (.png，約 ${kb} KB)`);
+      }, 'image/png');
     }
 
     function formatByteSizeKB(str) {
@@ -7090,7 +7513,7 @@
       const groups = getReportGroupsByScope(therapistScope);
       if (!groups.length) { showToast('目前範圍暫無出席病人紀錄'); return; }
       const curMeta = getCurrentSessionMeta();
-      const htmlContent = buildCompactMobileReportHtml(therapistScope);
+      const htmlContent = buildCompactMobileReportHtml(therapistScope, reportContentMode);
       const scopeTag = (therapistScope && therapistScope !== 'ALL') ? therapistScope : '整頁';
       const safeName = `運動紀錄_${curMeta.location}_${curMeta.shortLabel}_${scopeTag}_${todayISO()}.html`.replace(/[\s/\\:*?"<>|]+/g, '_');
       const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8;' });
@@ -7109,7 +7532,7 @@
       const groups = getReportGroupsByScope(therapistScope);
       if (!groups.length) { showToast('目前範圍暫無出席病人紀錄'); return; }
       const curMeta = getCurrentSessionMeta();
-      const txtContent = '\uFEFF' + buildCompactMobileReportText(therapistScope);
+      const txtContent = '\uFEFF' + buildCompactMobileReportText(therapistScope, reportContentMode);
       const scopeTag = (therapistScope && therapistScope !== 'ALL') ? therapistScope : '整頁';
       const safeName = `運動紀錄_${curMeta.location}_${curMeta.shortLabel}_${scopeTag}_${todayISO()}.txt`.replace(/[\s/\\:*?"<>|]+/g, '_');
       const blob = new Blob([txtContent], { type: 'text/plain;charset=utf-8;' });
@@ -7129,8 +7552,27 @@
       if (!groups.length) { showToast('目前範圍暫無出席病人紀錄'); return; }
       const curMeta = getCurrentSessionMeta();
       const scopeTag = (therapistScope && therapistScope !== 'ALL') ? therapistScope : '整頁';
-      const txt = buildCompactMobileReportText(therapistScope);
+      const txt = buildCompactMobileReportText(therapistScope, reportContentMode);
       const title = `運動紀錄 - ${curMeta.location} ${curMeta.shortLabel} (${scopeTag}) ${todayISO()}`;
+
+      // 優先嘗試透過手機系統分享「高清相片 PNG」（iOS Safari / Android Chrome 支援）
+      if (navigator.share && navigator.canShare) {
+        try {
+          const canvas = renderReportToCanvas(therapistScope, reportContentMode);
+          const pngBlob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+          if (pngBlob) {
+            const fileName = `運動紀錄_${curMeta.location}_${curMeta.shortLabel}_${scopeTag}_${todayISO()}.png`.replace(/[\s/\\:*?"<>|]+/g, '_');
+            const imgFile = new File([pngBlob], fileName, { type: 'image/png' });
+            if (navigator.canShare({ files: [imgFile] })) {
+              await navigator.share({ title, files: [imgFile] });
+              showToast(`📤 已分享「${scopeTag}」運動紀錄相片！`);
+              return;
+            }
+          }
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
 
       if (navigator.share) {
         try {
@@ -7143,9 +7585,9 @@
       }
       try {
         await navigator.clipboard.writeText(txt);
-        showToast(`📋 此裝置不支援原生分享，已複製「${scopeTag}」完整精簡文字版！`);
+        showToast(`📋 已複製「${scopeTag}」精簡文字版（可直接貼上 WhatsApp / 訊息）！`);
       } catch (e) {
-        downloadMobileReportText(therapistScope);
+        downloadMobileReportImage(therapistScope);
       }
     }
 
@@ -7156,6 +7598,8 @@
 
       const shownTherapists = reportTherapistFilter === 'ALL' ? therapists : [reportTherapistFilter];
       const allDocs = [];
+      const showData = reportContentMode !== 'doc_only';
+      const showDoc = reportContentMode !== 'data_only';
 
       const blocksHtml = shownTherapists.map(th => {
         const thPts = presentPts.filter(p => (p.therapist || '未指派') === th).sort((a, b) => bedNumeric(a.bed) - bedNumeric(b.bed));
@@ -7171,6 +7615,54 @@
           const trFull = [pt.transportMode, ...(pt.transportExtras || [])].filter(Boolean).join(' + ') || '-';
           const doneEx = pt.exercises.filter(ex => isScheduledToday(ex.schedule));
           const hasPostNote = Boolean(pt.dailyPostNote && pt.dailyPostNote.trim());
+          const allBps = getAllPatientBpsOrdered(pt);
+
+          const dataHtml = showData ? `
+            <table class="rep-ex-table">
+              <thead><tr><th>項目</th><th>狀態</th><th>時間 (分)</th><th>執行／交接</th><th>血壓／備註</th></tr></thead>
+              <tbody>
+                ${doneEx.map(ex => {
+                  const m = computeExMetrics(ex, pt);
+                  const stMap = { completed: '完成', early_stopped: '提早結束', running: '進行中', paused: '暫停', pending: '未做' };
+                  const staffStr = isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt))
+                    ? `${formatStaffList(ex.startStaffList)}${ex.endStaffList && formatStaffList(ex.endStaffList) !== formatStaffList(ex.startStaffList) ? ' → ' + formatStaffList(ex.endStaffList) : ''}`
+                    : '-';
+                  const bpStr = sortBpChronologically(ex.bpRecords || []).map(b => `${b.time ? `[${b.time}] ` : ''}${b.label}: ${b.sbp}/${b.dbp} HR${b.hr}`).join('； ');
+                  return `
+                    <tr>
+                      <td><strong>${esc(ex.name)}</strong> ${ex.note ? `(${esc(ex.note)})` : ''}</td>
+                      <td>${stMap[ex.status] || ex.status}</td>
+                      <td class="tabular">${ex.status === 'pending' ? '-' : secToWholeMin(m.elapsedSec)}</td>
+                      <td>${esc(staffStr || '-')}</td>
+                      <td>${esc([bpStr, ex.earlyReason, ex.earlyNote].filter(Boolean).join('｜') || '-')}</td>
+                    </tr>
+                  `;
+                }).join('')}
+                <tr>
+                  <td><strong>🚶 步行訓練</strong></td>
+                  <td>${pt.walkLogs.length ? `完成 (${pt.walkLogs.length}次)` : '未做'}</td>
+                  <td class="tabular">${pt.walkLogs.length ? pt.walkLogs.map(w => w.dist + 'm').join(' + ') : '-'}</td>
+                  <td>${isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt)) && pt.walkLogs.length ? esc(pt.walkLogs.map(w => formatStaffList(w.staffList)).join('；')) : '-'}</td>
+                  <td>${esc(pt.aid)} (${esc(pt.assist)})</td>
+                </tr>
+              </tbody>
+            </table>
+            ${allBps.length ? `<div style="margin-top:6px; background:#eff6ff; border:1px solid #93c5fd; border-radius:6px; padding:5px 9px; font-size:12px; color:#1e3a8a;">
+              <strong>💓 血壓量度順序：</strong>${allBps.map((b, i) => `${i + 1}. ${esc(b.time || '')} ${esc(b.label)} (${esc(b.sbp)}/${esc(b.dbp)}, HR ${esc(b.hr)})`).join(' → ')}
+            </div>` : ''}
+            ${hasPostNote ? `
+              <div class="rep-postnote-box">
+                <span><strong>📝 今日運動後備註：</strong>${esc(pt.dailyPostNote.trim())}</span>
+              </div>
+            ` : ''}
+          ` : '';
+
+          const docHtml = showDoc ? `
+            <div class="rep-doc-wrap">
+              <div class="rep-doc-text">${esc(docLine)}</div>
+              <button type="button" class="mini-action-btn" style="flex-shrink:0; border-color:#7dd3fc; color:#0369a1; background:#e0f2fe;" onclick="copySinglePatientDoc('${pt.id}', this)">📋 複製</button>
+            </div>
+          ` : '';
 
           return `
             <div class="rep-pt-card">
@@ -7181,56 +7673,14 @@
                     return `<strong style="font-size:15px;">[牌 ${esc(padSlot2(pt.qrSlot || pt.bed))}] ${esc(pt.ward ? pt.ward + '-' : '')}${esc(pt.bed)}號床 ${esc(pt.name)}</strong>`;
                   })()}
                   <span>${esc(pt.side)} · ${esc(aidFull)} · ${esc(pt.assist)}</span>
-                  <span>🚐 ${esc(trFull)}</span>
+                  ${showData ? `<span>🚐 ${esc(trFull)}</span>` : ''}
                   ${r.label !== '一般' ? `<span style="color:#b91c1c; font-weight:800;">${esc(r.label)}</span>` : ''}
-                  ${pt.specialNote ? `<span style="color:#9a3412;">📌 ${esc(pt.specialNote)}</span>` : ''}
+                  ${showData && pt.specialNote ? `<span style="color:#9a3412;">📌 ${esc(pt.specialNote)}</span>` : ''}
                 </div>
                 <button type="button" class="mini-action-btn" style="border-color:#a78bfa; color:#5b21b6; background:${hasPostNote ? '#ede9fe' : '#fff'};" onclick="openDailyNoteModal('${pt.id}')">📝 ${hasPostNote ? '編輯運動後備註' : '＋ 運動後備註'}</button>
               </div>
-              <table class="rep-ex-table">
-                <thead><tr><th>項目</th><th>狀態</th><th>時間 (分)</th><th>執行／交接</th><th>血壓／備註</th></tr></thead>
-                <tbody>
-                  ${doneEx.map(ex => {
-                    const m = computeExMetrics(ex, pt);
-                    const stMap = { completed: '完成', early_stopped: '提早結束', running: '進行中', paused: '暫停', pending: '未做' };
-                    const staffStr = isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt))
-                      ? `${formatStaffList(ex.startStaffList)}${ex.endStaffList && formatStaffList(ex.endStaffList) !== formatStaffList(ex.startStaffList) ? ' → ' + formatStaffList(ex.endStaffList) : ''}`
-                      : '-';
-                    const bpStr = sortBpChronologically(ex.bpRecords || []).map(b => `${b.time ? `[${b.time}] ` : ''}${b.label}: ${b.sbp}/${b.dbp} HR${b.hr}`).join('； ');
-                    return `
-                      <tr>
-                        <td><strong>${esc(ex.name)}</strong> ${ex.note ? `(${esc(ex.note)})` : ''}</td>
-                        <td>${stMap[ex.status] || ex.status}</td>
-                        <td class="tabular">${ex.status === 'pending' ? '-' : secToWholeMin(m.elapsedSec)}</td>
-                        <td>${esc(staffStr || '-')}</td>
-                        <td>${esc([bpStr, ex.earlyReason, ex.earlyNote].filter(Boolean).join('｜') || '-')}</td>
-                      </tr>
-                    `;
-                  }).join('')}
-                  <tr>
-                    <td><strong>🚶 步行訓練</strong></td>
-                    <td>${pt.walkLogs.length ? `完成 (${pt.walkLogs.length}次)` : '未做'}</td>
-                    <td class="tabular">${pt.walkLogs.length ? pt.walkLogs.map(w => w.dist + 'm').join(' + ') : '-'}</td>
-                    <td>${isTrackStaffEnabledForSession(getPatientEffectiveSessionId(pt)) && pt.walkLogs.length ? esc(pt.walkLogs.map(w => formatStaffList(w.staffList)).join('；')) : '-'}</td>
-                    <td>${esc(pt.aid)} (${esc(pt.assist)})</td>
-                  </tr>
-                </tbody>
-              </table>
-              ${(() => {
-                const allBps = getAllPatientBpsOrdered(pt);
-                if (!allBps.length) return '';
-                return `<div style="margin-top:6px; background:#eff6ff; border:1px solid #93c5fd; border-radius:6px; padding:5px 9px; font-size:12px; color:#1e3a8a;">
-                  <strong>💓 血壓量度順序：</strong>${allBps.map((b, i) => `${i + 1}. ${esc(b.time || '')} ${esc(b.label)} (${esc(b.sbp)}/${esc(b.dbp)}, HR ${esc(b.hr)})`).join(' → ')}
-                </div>`;
-              })()}
-              ${hasPostNote ? `
-                <div class="rep-postnote-box">
-                  <span><strong>📝 今日運動後備註：</strong>${esc(pt.dailyPostNote.trim())}</span>
-                </div>
-              ` : ''}
-              <div style="margin-top:6px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:6px 9px; font-family:monospace; font-size:12px; color:#0f172a;">
-                ${esc(docLine)}
-              </div>
+              ${dataHtml}
+              ${docHtml}
             </div>
           `;
         }).join('');
@@ -7240,8 +7690,9 @@
             <div class="rep-th-banner" style="background:${col}; flex-wrap:wrap; gap:6px;">
               <span>主診治療師：${esc(th)}（共 ${thPts.length} 位病人・已按床號順序排列）</span>
               <div class="rep-th-actions">
-                <button type="button" class="rep-th-btn" onclick="downloadMobileReportHtml('${esc(th)}')">📱 下載「${esc(th)}」手機版 (.html)</button>
-                <button type="button" class="rep-th-btn" onclick="downloadMobileReportText('${esc(th)}')">📄 純文字 (.txt)</button>
+                <button type="button" class="rep-th-btn" onclick="downloadMobileReportImage('${esc(th)}')">🖼️ 相片 (.png)</button>
+                <button type="button" class="rep-th-btn" onclick="downloadMobileReportHtml('${esc(th)}')">📱 網頁 (.html)</button>
+                <button type="button" class="rep-th-btn" onclick="downloadMobileReportText('${esc(th)}')">📄 文字 (.txt)</button>
                 <button type="button" class="rep-th-btn" onclick="shareMobileReport('${esc(th)}')">📤 分享</button>
               </div>
             </div>
@@ -7261,28 +7712,39 @@
           <button class="filter-chip ${reportTherapistFilter === 'ALL' ? 'active' : ''}" onclick="reportTherapistFilter='ALL'; openReportModal();">全部治療師</button>
           ${therapists.map(t => `<button class="filter-chip ${reportTherapistFilter === t ? 'active' : ''}" onclick="reportTherapistFilter='${esc(t)}'; openReportModal();">${esc(t)}</button>`).join('')}
         </div>
+        <div class="rep-mode-bar">
+          <span style="font-size:12.5px; font-weight:900; color:#0f4c81;">👁️ 顯示內容控制（同步套用至相片及手機下載）：</span>
+          <div style="display:flex; flex-wrap:wrap; gap:5px;">
+            <button type="button" class="rep-mode-btn ${reportContentMode === 'all' ? 'active' : ''}" onclick="setReportContentMode('all')">📑 完整顯示（全部）</button>
+            <button type="button" class="rep-mode-btn ${reportContentMode === 'doc_only' ? 'active' : ''}" onclick="setReportContentMode('doc_only')">📝 只顯示 Documentation</button>
+            <button type="button" class="rep-mode-btn ${reportContentMode === 'data_only' ? 'active' : ''}" onclick="setReportContentMode('data_only')">📊 只顯示實質運動數據及備註</button>
+          </div>
+        </div>
         <div class="rep-export-bar">
           <div style="font-size:12.5px; font-weight:900; color:#0f766e;">
-            📱 手機輕量版運動紀錄（低數據量 ~3–12 KB・支援離線檢視與單床複製）<br/>
-            <span style="font-size:11.5px; font-weight:700; color:#475569;">目前篩選：${esc(curScopeLabel)}</span>
+            📱 手機一鍵下載相片 / 輕量傳送（目前：${esc(curScopeLabel)} · ${esc(getReportContentModeLabel())}）<br/>
+            <span style="font-size:11.5px; font-weight:700; color:#475569;">相片 (.png) 可直接存入相簿或經 WhatsApp / 訊息清晰傳閱</span>
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:6px;">
-            <button type="button" class="btn-primary" style="background:#0f766e;" onclick="downloadMobileReportHtml('${esc(curScope)}')">📱 下載${curScope === 'ALL' ? '整頁' : `「${esc(curScope)}」`}手機版 (.html)</button>
+            <button type="button" class="btn-primary" style="background:#7c3aed;" onclick="downloadMobileReportImage('${esc(curScope)}')">🖼️ 下載${curScope === 'ALL' ? '整頁' : `「${esc(curScope)}」`}相片 (.png)</button>
+            <button type="button" class="btn-primary" style="background:#0f766e;" onclick="downloadMobileReportHtml('${esc(curScope)}')">📱 輕量網頁 (.html)</button>
             <button type="button" class="btn-secondary" style="border-color:#0d9488; color:#0f766e;" onclick="downloadMobileReportText('${esc(curScope)}')">📄 極簡文字 (.txt)</button>
-            <button type="button" class="btn-secondary" style="border-color:#0284c7; color:#0369a1;" onclick="shareMobileReport('${esc(curScope)}')">📤 手機分享</button>
-            ${curScope !== 'ALL' ? `<button type="button" class="btn-secondary" onclick="downloadMobileReportHtml('ALL')">📑 下載整頁 (.html)</button>` : ''}
+            <button type="button" class="btn-secondary" style="border-color:#0284c7; color:#0369a1;" onclick="shareMobileReport('${esc(curScope)}')">📤 手機直接分享</button>
+            ${curScope !== 'ALL' ? `<button type="button" class="btn-secondary" onclick="downloadMobileReportImage('ALL')">🖼️ 下載整頁相片</button>` : ''}
           </div>
         </div>
         ${blocksHtml}
-        <div class="field-group">
-          <span class="field-label">📝 英文 Clinical Documentation 總匯（可直接複製貼入 CMS / 病歷）：</span>
-          <textarea id="allEnglishDocArea" class="doc-note-box" readonly>${esc(allDocs.join('\n\n'))}</textarea>
-        </div>
+        ${showDoc ? `
+          <div class="field-group">
+            <span class="field-label">📝 英文 Clinical Documentation 總匯（可直接複製貼入 CMS / 病歷）：</span>
+            <textarea id="allEnglishDocArea" class="doc-note-box" readonly>${esc(allDocs.join('\n\n'))}</textarea>
+          </div>
+        ` : `<textarea id="allEnglishDocArea" style="display:none;" readonly>${esc(allDocs.join('\n\n'))}</textarea>`}
       `;
       openModal('reportModal');
     }
 
-    function copyAllEnglishDocs() {
+        function copyAllEnglishDocs() {
       const area = document.getElementById('allEnglishDocArea');
       if (!area) return;
       area.select();
