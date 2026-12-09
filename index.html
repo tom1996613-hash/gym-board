@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.qrserver.com https://*.googleusercontent.com; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://accounts.google.com https://script.google.com https://script.googleusercontent.com https://api.qrserver.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.qrserver.com https://*.googleusercontent.com; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://accounts.google.com https://script.google.com https://script.googleusercontent.com https://api.qrserver.com; font-src 'self' data:; object-src 'none'; base-uri 'self';" />
   <title>復康運動室電子看板</title>
   <link rel="icon" href="data:," />
   <style>
@@ -2689,13 +2689,7 @@
         console.error('[Firebase Online Reconnect Error]', e);
       }
     });
-
-    let fbDb = null;
-    let fbRef = null;
-    let fbConnected = false;
-    let isApplyingRemoteUpdate = false;
-    let hasInitialRemoteSync = false;
-
+    
     let fbDb = null;
     let fbAuth = null;
     let fbRef = null;
