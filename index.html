@@ -2083,8 +2083,6 @@
         currentSessionId: 'C3_S2',
         overtimeAlertMin: 3,
         autoLockMin: 30,
-        allowedEmails: [],
-        requireEmailAuthForCloudRead: false,
         exerciseEditSyncAll: false,
         showTrialKeyButton: true,
         voiceEnabled: true,
@@ -2709,42 +2707,22 @@
     let fbDbListenerAttached = false;
 
     function getAllowedEmailList() {
-      const list = state && state.settings && state.settings.allowedEmails;
-      if (Array.isArray(list)) {
-        return list.map(e => String(e || '').trim().toLowerCase()).filter(Boolean);
-      }
-      if (typeof list === 'string') {
-        return list.split(/[,;\n]+/).map(e => String(e || '').trim().toLowerCase()).filter(Boolean);
-      }
       return [];
     }
 
     function isEmailAllowlisted(email) {
-      const clean = String(email || '').trim().toLowerCase();
-      if (!clean) return false;
-      const allowlist = getAllowedEmailList();
-      if (!allowlist.length) return false;
-      return allowlist.includes(clean);
+      return Boolean(String(email || '').trim());
     }
 
     function evaluateCloudEmailPermission(user) {
-      const allowlist = getAllowedEmailList();
       const email = (user && user.email) ? String(user.email).trim().toLowerCase() : '';
       currentAuthEmail = email;
-      if (!allowlist.length) {
-        isEmailAuthorizedForCloud = true;
-        return { allowed: true, reason: '未設定指定 Email 白名單' };
-      }
       if (!email) {
         isEmailAuthorizedForCloud = false;
-        return { allowed: false, reason: '請以指定 Email 登入以提取 Firebase 資料' };
+        return { allowed: false, reason: '請輸入電郵與密碼登入' };
       }
-      const ok = allowlist.includes(email);
-      isEmailAuthorizedForCloud = ok;
-      return {
-        allowed: ok,
-        reason: ok ? `已授權：${email}` : `帳號「${email}」不在指定 Email 名單內，已拒絕提取 Firebase 資料`
-      };
+      isEmailAuthorizedForCloud = true;
+      return { allowed: true, reason: `已登入：${email}` };
     }
 
     function updateGoogleAuthLockUi() {
@@ -8822,10 +8800,7 @@
       if (currentSettingsTab === 'firebase') {
         const curCustomPass = getCustomCloudEncryptionPassword();
         const activePass = getEffectiveE2eePassword();
-        const allowedEmails = getAllowedEmailList();
-        const emailCheckExpr = allowedEmails.length
-          ? `auth != null && auth.token.email != null && (${allowedEmails.map(e => `auth.token.email.toLowerCase() === '${e}'`).join(' || ')})`
-          : "auth != null";
+        const emailCheckExpr = "auth != null && auth.token.email != null";
         const rtdbRulesSnippet = JSON.stringify({
           rules: {
             rehab_boards: {
@@ -8869,27 +8844,6 @@
             </div>
             <div class="field-hint">可貼入 Firebase Console → Realtime Database → Rules，從資料庫層強制封鎖任何未經遮罩的明文 <code>name</code> 寫入：</div>
             <textarea id="rtdbRulesBox" class="doc-note-box" style="min-height:115px; font-size:11.5px;" readonly>${esc(rtdbRulesSnippet)}</textarea>
-          </div>
-
-          <div class="settings-section" style="border:1.5px solid #2563eb; background:#eff6ff;">
-            <div class="settings-section-title" style="color:#1d4ed8;">
-              <span>✉️ 只允許指定 Email 透過網頁連線提取 Firebase 資料</span>
-              <span style="font-size:12px; padding:2px 9px; border-radius:999px; background:${allowedEmails.length ? (isEmailAuthorizedForCloud ? '#059669' : '#dc2626') : '#64748b'}; color:#fff;">
-                ${allowedEmails.length ? (isEmailAuthorizedForCloud ? `✓ 已驗證：${currentAuthEmail}` : `已限制 ${allowedEmails.length} 個 Email`) : '未啟用 Email 限制'}
-              </span>
-            </div>
-            <div class="field-hint" style="color:#1e3a8a; line-height:1.6;">
-              輸入允許提取 Firebase 資料的指定 Email（多個可用逗號或換行分隔，例如 <code>pt.lead@ha.org.hk</code>）。<br/>
-              • 網頁端會先檢查登入 Email 是否在名單內，<strong>不在名單內的帳號會直接阻擋提取雲端資料</strong>。<br/>
-              • 同時建議將下方自動產生的 <strong>Firebase Realtime Database Rules</strong> 貼上 Firebase Console，從伺服器層強制只允許指定 Email 讀寫！
-            </div>
-            <textarea id="setAllowedEmailsInput" class="doc-note-box" style="min-height:66px; font-size:12.5px;" placeholder="例如：user1@example.com, user2@example.com">${esc(allowedEmails.join(', '))}</textarea>
-            <div class="add-inline-row">
-              <button type="button" class="btn-primary" style="background:#1d4ed8;" onclick="saveAllowedEmailsList()">💾 儲存指定 Email 名單</button>
-              ${currentAuthEmail
-                ? `<button type="button" class="btn-secondary" style="color:var(--red); border-color:#fca5a5;" onclick="signOutGoogleEmail()">登出目前帳號 (${esc(currentAuthEmail)})</button>`
-                : `<button type="button" class="btn-secondary" style="border-color:#1d4ed8; color:#1d4ed8;" onclick="signInWithGoogleEmail()">🌐 立即以 Google Email 登入</button>`}
-            </div>
           </div>
 
           <div class="settings-section">
@@ -9068,24 +9022,6 @@
       persistState(true);
       initFirebaseSync();
       showToast('☁️ 已更新 Firebase 連線設定');
-    }
-
-    function saveAllowedEmailsList() {
-      const el = document.getElementById('setAllowedEmailsInput');
-      const raw = el ? el.value : '';
-      const parsed = String(raw || '')
-        .split(/[,;\n\r]+/)
-        .map(x => x.trim().toLowerCase())
-        .filter(Boolean);
-      state.settings.allowedEmails = Array.from(new Set(parsed));
-      state.settings.requireEmailAuthForCloudRead = state.settings.allowedEmails.length > 0;
-      fbDbListenerAttached = false;
-      persistState(true);
-      attachAuthorizedFirebaseDatabaseListener();
-      renderSettingsTabContent();
-      showToast(state.settings.allowedEmails.length
-        ? `✉️ 已更新指定 Email 名單（共 ${state.settings.allowedEmails.length} 個帳號）`
-        : '已清除指定 Email 限制');
     }
 
     async function bindReportDirectory() {
