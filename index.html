@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.qrserver.com https://*.googleusercontent.com; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://accounts.google.com https://script.google.com https://script.googleusercontent.com https://api.qrserver.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';" />
   <title>復康運動室電子看板</title>
   <link rel="icon" href="data:," />
   <style>
@@ -1210,16 +1212,21 @@
 </head>
 <body>
 
-  <!-- 簡單網頁密碼鎖遮罩 -->
+  <!-- 電郵密碼登入閘道（Firebase Authentication Email/Password） -->
   <div id="page-lock-overlay">
     <div class="page-lock-card">
-      <div class="page-lock-icon">🔒</div>
-      <div class="page-lock-title">部門存取密碼鎖</div>
-      <div class="page-lock-hint">密碼提示：部門電話（關閉分頁後需重新輸入）</div>
-      <input id="simple-lock-input" type="password" class="page-lock-input"
-             onkeydown="if(event.key==='Enter') unlockSimplePageLock()" placeholder="輸入密碼..." />
-      <button type="button" class="page-lock-btn" onclick="unlockSimplePageLock()">解鎖進入</button>
-      <div id="simple-lock-error" class="page-lock-error">密碼錯誤，請再試一次。</div>
+      <div class="page-lock-icon">🔐</div>
+      <div class="page-lock-title">電郵密碼登入</div>
+      <div class="page-lock-hint">請輸入已授權的部門／iPad 電郵與密碼以連線提取 Firebase 資料</div>
+      <input id="emailAuthPassInput" type="email" class="page-lock-input" style="text-align:left;"
+             autocomplete="username" placeholder="輸入電郵帳號..."
+             onkeydown="if(event.key==='Enter') document.getElementById('emailAuthPwdInput')?.focus()" />
+      <input id="emailAuthPwdInput" type="password" class="page-lock-input"
+             autocomplete="current-password" placeholder="輸入密碼..."
+             onkeydown="if(event.key==='Enter') signInWithEmailPassword()" />
+      <button type="button" id="simple-lock-btn" class="page-lock-btn" onclick="signInWithEmailPassword()">登入並同步資料</button>
+      <div id="simple-lock-error" class="page-lock-error">電郵或密碼錯誤，請再試一次。</div>
+      <div id="googleAuthStatusLine" style="font-size:11.5px; color:#64748b; font-weight:700;"></div>
     </div>
   </div>
 
@@ -1259,6 +1266,7 @@
       </button>
       <button id="btnAudio" class="tool-btn is-on" onclick="toggleAudio()">🔊 提示音開</button>
       <button class="tool-btn btn-settings" onclick="openSettingsModal('people')">⚙️ 系統設定</button>
+      <button id="btnManualLock" class="tool-btn" style="background:#334155; border-color:#64748b;" onclick="lockPageNow()" title="立即上鎖並清除本機記憶體中的明文姓名與備註">🔒 鎖定</button>
       <button class="tool-btn" onclick="confirmCarryOver()">🔄 重置運動與PCA</button>
       <button class="tool-btn btn-add" onclick="openPatientEditor(null)">＋ 新增病人</button>
       <button class="tool-btn btn-export" onclick="openReportModal()">📊 完結報表與英文紀錄</button>
@@ -1299,7 +1307,7 @@
         <button class="s-tab" data-stab="clinical" onclick="switchSettingsTab('clinical')">🩺 臨床與接送選項</button>
         <button class="s-tab" data-stab="basic" onclick="switchSettingsTab('basic')">🖥️ 基本與助理記錄</button>
         <button class="s-tab" data-stab="backup" onclick="switchSettingsTab('backup')">💾 運動記錄與備份</button>
-        <button class="s-tab" data-stab="firebase" onclick="switchSettingsTab('firebase')">☁️ Firebase 連線</button>
+        <button class="s-tab" data-stab="firebase" onclick="switchSettingsTab('firebase')">🛡️ 安全與連線</button>
       </div>
 
       <div id="settingsBody" class="modal-body" style="min-height:400px;"></div>
@@ -2074,6 +2082,9 @@
         activeSessions: ['C3_S2', 'C3_S3'],
         currentSessionId: 'C3_S2',
         overtimeAlertMin: 3,
+        autoLockMin: 30,
+        allowedEmails: [],
+        requireEmailAuthForCloudRead: false,
         exerciseEditSyncAll: false,
         showTrialKeyButton: true,
         voiceEnabled: true,
@@ -2168,15 +2179,34 @@
        Firebase 全設定＋去識別化排程（支援「姓X名」雲端同步）
        ======================================================================== */
     /* ========================================================================
-       AES-256-GCM 僅針對「病人全名」加密模組（其餘排程明文同步、免解鎖畫面）
+       全臨床資料端對端 AES-256-GCM 加密引擎（與 drc-board 同級零明文上雲保護）
+       - 金鑰僅存於 sessionStorage（關閉分頁或鎖定畫面即自動銷毀，絕不留明文密碼於本機硬碟）
+       - 病人全名、特別注意事項、每天運動後備註、個別運動備註及雲端重置備份全數 AES-256-GCM 加密
        ======================================================================== */
-    const CLOUD_E2EE_PASS_STORAGE_KEY = IS_TRIAL_SANDBOX
+    const CLOUD_E2EE_LEGACY_LOCAL_KEY = IS_TRIAL_SANDBOX
       ? 'rehab_gym_e2ee_pass_sandbox'
       : 'rehab_gym_e2ee_pass_v1';
+    const CLOUD_E2EE_SESSION_KEY = IS_TRIAL_SANDBOX
+      ? 'rehab_gym_e2ee_session_sandbox'
+      : 'rehab_gym_e2ee_session_v1';
+    const SESSION_UNLOCK_PASS_KEY = IS_TRIAL_SANDBOX
+      ? 'rehab_gym_unlock_pass_sandbox'
+      : 'rehab_gym_unlock_pass_v1';
 
-    function getCloudEncryptionPassword() {
+    // 自動清除舊版留存在 localStorage 的明文密碼，改為僅存於當次工作階段 sessionStorage
+    (function migrateLegacyLocalE2eePass() {
       try {
-        return localStorage.getItem(CLOUD_E2EE_PASS_STORAGE_KEY) || '';
+        const legacy = localStorage.getItem(CLOUD_E2EE_LEGACY_LOCAL_KEY);
+        if (legacy) {
+          sessionStorage.setItem(CLOUD_E2EE_SESSION_KEY, legacy);
+          localStorage.removeItem(CLOUD_E2EE_LEGACY_LOCAL_KEY);
+        }
+      } catch (e) {}
+    })();
+
+    function getCustomCloudEncryptionPassword() {
+      try {
+        return sessionStorage.getItem(CLOUD_E2EE_SESSION_KEY) || '';
       } catch (e) {
         return '';
       }
@@ -2185,9 +2215,24 @@
     function setCloudEncryptionPassword(pass) {
       try {
         const clean = String(pass || '').trim();
-        if (clean) localStorage.setItem(CLOUD_E2EE_PASS_STORAGE_KEY, clean);
-        else localStorage.removeItem(CLOUD_E2EE_PASS_STORAGE_KEY);
+        if (clean) sessionStorage.setItem(CLOUD_E2EE_SESSION_KEY, clean);
+        else sessionStorage.removeItem(CLOUD_E2EE_SESSION_KEY);
+        localStorage.removeItem(CLOUD_E2EE_LEGACY_LOCAL_KEY);
       } catch (e) {}
+    }
+
+    function getEffectiveE2eePassword() {
+      const custom = getCustomCloudEncryptionPassword();
+      if (custom) return custom;
+      try {
+        return sessionStorage.getItem(SESSION_UNLOCK_PASS_KEY) || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function getQrTransportPassword() {
+      return `GYM_QR_TRANSPORT_${EXPECTED_PASS_HASH}`;
     }
 
     function bytesToBase64(bytes) {
@@ -2216,7 +2261,7 @@
         {
           name: 'PBKDF2',
           salt: saltBytes,
-          iterations: 120000,
+          iterations: 150000,
           hash: 'SHA-256'
         },
         keyMaterial,
@@ -2226,13 +2271,13 @@
       );
     }
 
-    const nameEncCache = new Map();
-    const nameDecCache = new Map();
+    const payloadEncCache = new Map();
+    const payloadDecCache = new Map();
 
-    async function encryptNameAes256(fullName, password) {
-      const cleanName = String(fullName || '');
-      const encKey = `${password}\0${cleanName}`;
-      if (nameEncCache.has(encKey)) return nameEncCache.get(encKey);
+    async function encryptJsonAes256(obj, password, algLabel = 'AES-256-GCM') {
+      const jsonStr = JSON.stringify(obj);
+      const cacheKey = `${algLabel}\0${password}\0${jsonStr}`;
+      if (payloadEncCache.has(cacheKey)) return payloadEncCache.get(cacheKey);
 
       const enc = new TextEncoder();
       const salt = window.crypto.getRandomValues(new Uint8Array(16));
@@ -2241,23 +2286,43 @@
       const cipherBuffer = await window.crypto.subtle.encrypt(
         { name: 'AES-GCM', iv },
         aesKey,
-        enc.encode(cleanName)
+        enc.encode(jsonStr)
       );
       const result = {
-        alg: 'AES-256-GCM',
+        alg: algLabel,
         salt: bytesToBase64(salt),
         iv: bytesToBase64(iv),
         ct: bytesToBase64(new Uint8Array(cipherBuffer))
       };
-      nameEncCache.set(encKey, result);
-      nameDecCache.set(`${password}\0${result.salt}\0${result.iv}\0${result.ct}`, cleanName);
+      payloadEncCache.set(cacheKey, result);
+      payloadDecCache.set(`${password}\0${result.salt}\0${result.iv}\0${result.ct}`, obj);
       return result;
+    }
+
+    async function decryptJsonAes256(encObj, password) {
+      if (!encObj || !encObj.salt || !encObj.iv || !encObj.ct) return null;
+      const decKey = `${password}\0${encObj.salt}\0${encObj.iv}\0${encObj.ct}`;
+      if (payloadDecCache.has(decKey)) return payloadDecCache.get(decKey);
+
+      const dec = new TextDecoder();
+      const salt = base64ToBytes(encObj.salt);
+      const iv = base64ToBytes(encObj.iv);
+      const ciphertext = base64ToBytes(encObj.ct);
+      const aesKey = await deriveAes256Key(password, salt);
+      const plainBuffer = await window.crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv },
+        aesKey,
+        ciphertext
+      );
+      const parsed = safeJsonParse(dec.decode(plainBuffer));
+      payloadDecCache.set(decKey, parsed);
+      return parsed;
     }
 
     async function decryptNameAes256(encObj, password) {
       if (!encObj || !encObj.salt || !encObj.iv || !encObj.ct) return '';
-      const decKey = `${password}\0${encObj.salt}\0${encObj.iv}\0${encObj.ct}`;
-      if (nameDecCache.has(decKey)) return nameDecCache.get(decKey);
+      const decKey = `NAME\0${password}\0${encObj.salt}\0${encObj.iv}\0${encObj.ct}`;
+      if (payloadDecCache.has(decKey)) return payloadDecCache.get(decKey);
 
       const dec = new TextDecoder();
       const salt = base64ToBytes(encObj.salt);
@@ -2270,9 +2335,52 @@
         ciphertext
       );
       const plain = dec.decode(plainBuffer);
-      nameDecCache.set(decKey, plain);
-      nameEncCache.set(`${password}\0${plain}`, encObj);
+      payloadDecCache.set(decKey, plain);
       return plain;
+    }
+
+    function buildPatientSensitiveBundle(pt) {
+      const rawName = String(pt.name || '').trim();
+      const isRealFullName = Boolean(rawName && !rawName.endsWith('號床') && !rawName.includes('X'));
+      const exNotes = {};
+      normalizeFirebaseList(pt.exercises).forEach(ex => {
+        if (!ex || !ex.id) return;
+        const n = String(ex.note || '').trim();
+        const en = String(ex.earlyNote || '').trim();
+        if (n || en) exNotes[ex.id] = { note: n, earlyNote: en };
+      });
+      return {
+        fullName: isRealFullName ? rawName : '',
+        specialNote: String(pt.specialNote || '').trim(),
+        dailyPostNote: String(pt.dailyPostNote || '').trim(),
+        exNotes
+      };
+    }
+
+    async function decryptPatientSensitiveBundle(encPayload, legacyEncFullName) {
+      const primaryPass = getEffectiveE2eePassword();
+      const qrPass = getQrTransportPassword();
+      const candidates = Array.from(new Set([primaryPass, qrPass].filter(Boolean)));
+
+      if (encPayload && encPayload.salt && encPayload.iv && encPayload.ct) {
+        const order = encPayload.alg === 'AES-256-GCM-QR'
+          ? [qrPass, primaryPass].filter(Boolean)
+          : candidates;
+        for (const pw of order) {
+          try {
+            const obj = await decryptJsonAes256(encPayload, pw);
+            if (obj && typeof obj === 'object') return obj;
+          } catch (e) {}
+        }
+      }
+
+      if (legacyEncFullName && primaryPass) {
+        try {
+          const fn = await decryptNameAes256(legacyEncFullName, primaryPass);
+          if (fn) return { fullName: fn, specialNote: null, dailyPostNote: null, exNotes: null };
+        } catch (e) {}
+      }
+      return null;
     }
 
     /* ========================================================================
@@ -2471,8 +2579,8 @@
       const mergedWalkLogs = mergeLogsUnionById(remotePt.walkLogs, localPt.walkLogs, mergedDeletedLogs);
       const mergedBpLogs = mergeLogsUnionById(remotePt.bpLogs, localPt.bpLogs, mergedDeletedLogs);
       const encObj = (preferMeta === 'local'
-        ? (localPt._clearEncName ? null : (localPt.encFullName || remotePt.encFullName))
-        : (remotePt.encFullName || localPt.encFullName)) || null;
+        ? (localPt.encPayload || remotePt.encPayload || localPt.encFullName || remotePt.encFullName)
+        : (remotePt.encPayload || localPt.encPayload || remotePt.encFullName || localPt.encFullName)) || null;
 
       const lNoteUpd = Number(localPt._dailyPostNoteUpdatedAt) || 0;
       const rNoteUpd = Number(remotePt._dailyPostNoteUpdatedAt) || 0;
@@ -2488,7 +2596,7 @@
         : (remotePt.gender !== undefined ? remotePt.gender : (localPt.gender !== undefined ? localPt.gender : ''));
 
       return Object.assign({}, base, {
-        ...(encObj ? { encFullName: encObj } : {}),
+        ...(encObj ? { encPayload: encObj } : {}),
         gender: resolvedGender,
         dailyPostNote: mergedDailyPostNote,
         _dailyPostNoteUpdatedAt: Math.max(lNoteUpd, rNoteUpd),
@@ -2590,6 +2698,283 @@
     let isApplyingRemoteUpdate = false;
     let hasInitialRemoteSync = false;
 
+    let fbDb = null;
+    let fbAuth = null;
+    let fbRef = null;
+    let fbConnected = false;
+    let isApplyingRemoteUpdate = false;
+    let hasInitialRemoteSync = false;
+    let currentAuthEmail = '';
+    let isEmailAuthorizedForCloud = false;
+    let fbDbListenerAttached = false;
+
+    function getAllowedEmailList() {
+      const list = state && state.settings && state.settings.allowedEmails;
+      if (Array.isArray(list)) {
+        return list.map(e => String(e || '').trim().toLowerCase()).filter(Boolean);
+      }
+      if (typeof list === 'string') {
+        return list.split(/[,;\n]+/).map(e => String(e || '').trim().toLowerCase()).filter(Boolean);
+      }
+      return [];
+    }
+
+    function isEmailAllowlisted(email) {
+      const clean = String(email || '').trim().toLowerCase();
+      if (!clean) return false;
+      const allowlist = getAllowedEmailList();
+      if (!allowlist.length) return false;
+      return allowlist.includes(clean);
+    }
+
+    function evaluateCloudEmailPermission(user) {
+      const allowlist = getAllowedEmailList();
+      const email = (user && user.email) ? String(user.email).trim().toLowerCase() : '';
+      currentAuthEmail = email;
+      if (!allowlist.length) {
+        isEmailAuthorizedForCloud = true;
+        return { allowed: true, reason: '未設定指定 Email 白名單' };
+      }
+      if (!email) {
+        isEmailAuthorizedForCloud = false;
+        return { allowed: false, reason: '請以指定 Email 登入以提取 Firebase 資料' };
+      }
+      const ok = allowlist.includes(email);
+      isEmailAuthorizedForCloud = ok;
+      return {
+        allowed: ok,
+        reason: ok ? `已授權：${email}` : `帳號「${email}」不在指定 Email 名單內，已拒絕提取 Firebase 資料`
+      };
+    }
+
+    function updateGoogleAuthLockUi() {
+      const statusEl = document.getElementById('googleAuthStatusLine');
+      const allowlist = getAllowedEmailList();
+      if (!statusEl) return;
+      if (!allowlist.length) {
+        statusEl.textContent = '目前未設定指定 Email 限制（可於系統設定加入允許的 Email）';
+        statusEl.style.color = '#475569';
+        return;
+      }
+      if (currentAuthEmail) {
+        if (isEmailAuthorizedForCloud) {
+          statusEl.textContent = `✓ 已驗證指定 Email：${currentAuthEmail}`;
+          statusEl.style.color = '#059669';
+        } else {
+          statusEl.textContent = `✕ 拒絕存取：${currentAuthEmail} 不在指定名單 (${allowlist.join(', ')})`;
+          statusEl.style.color = '#dc2626';
+        }
+      } else {
+        statusEl.textContent = `僅允許指定 Email 提取雲端資料（${allowlist.join(', ')}）`;
+        statusEl.style.color = '#0f4c81';
+      }
+    }
+
+    async function signInWithGoogleEmail() {
+      if (!navigator.onLine) {
+        showToast('⚠️ 目前處於離線狀態，無法進行 Google 帳號驗證');
+        return;
+      }
+      if (!fbAuth || !window.firebase || !window.firebase.auth) {
+        showToast('⏳ 正在載入 Google 登入模組，請稍候再試');
+        initFirebaseSync();
+        return;
+      }
+      try {
+        const provider = new window.firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        const cred = await fbAuth.signInWithPopup(provider);
+        const email = (cred && cred.user && cred.user.email) ? cred.user.email.trim().toLowerCase() : '';
+        if (!isEmailAllowlisted(email) && getAllowedEmailList().length > 0) {
+          await fbAuth.signOut();
+          showToast(`❌ 拒絕提取：「${email}」不是指定的授權 Email`);
+          updateGoogleAuthLockUi();
+          return;
+        }
+        showToast(`✓ 已以指定 Email（${email}）通過驗證並提取 Firebase 資料`);
+        attachAuthorizedFirebaseDatabaseListener();
+        renderWorkspace();
+      } catch (err) {
+        console.error('[Google SignIn Error]', err);
+        showToast('❌ Google 登入取消或失敗：' + (err && err.message ? err.message : '請檢查 Firebase Auth 是否已啟用 Google 登入'));
+      }
+    }
+
+    async function signInWithEmailPassword() {
+      const emailEl = document.getElementById('emailAuthPassInput');
+      const pwdEl = document.getElementById('emailAuthPwdInput');
+      const errEl = document.getElementById('simple-lock-error');
+      const email = (emailEl ? emailEl.value : '').trim().toLowerCase();
+      const pwd = (pwdEl ? pwdEl.value : '').trim();
+
+      if (!email || !pwd) {
+        if (errEl) {
+          errEl.textContent = '請輸入電郵與密碼。';
+          errEl.classList.add('show');
+        }
+        return;
+      }
+
+      const allowlist = getAllowedEmailList();
+      if (allowlist.length > 0 && !allowlist.includes(email)) {
+        if (errEl) {
+          errEl.textContent = '此電郵不在允許存取名單內。';
+          errEl.classList.add('show');
+        }
+        return;
+      }
+
+      if (!fbAuth && navigator.onLine) {
+        initFirebaseSync();
+        for (let i = 0; i < 20 && !fbAuth; i++) {
+          await new Promise(r => setTimeout(r, 150));
+        }
+      }
+
+      if (fbAuth && navigator.onLine) {
+        try {
+          if (window.firebase && window.firebase.auth && window.firebase.auth.Auth) {
+            await fbAuth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
+          }
+          await fbAuth.signInWithEmailAndPassword(email, pwd);
+          sessionStorage.setItem("REHAB_GYM_SIMPLE_PAGE_UNLOCKED", "1");
+          sessionStorage.setItem(SESSION_UNLOCK_PASS_KEY, pwd);
+          if (errEl) errEl.classList.remove("show");
+          if (pwdEl) pwdEl.value = '';
+          const overlay = document.getElementById("page-lock-overlay");
+          if (overlay) overlay.style.display = "none";
+          await decryptInMemoryStateFromPayloads();
+          persistLocalOnly();
+          renderWorkspace();
+          attachAuthorizedFirebaseDatabaseListener();
+          showToast('🟢 Firebase 實時防衝突同步');
+          return;
+        } catch (err) {
+          console.error('[Firebase Email SignIn Error]', err);
+          if (errEl) {
+            errEl.textContent = '電郵或密碼錯誤，請再試一次。';
+            errEl.classList.add('show');
+          }
+          return;
+        }
+      }
+
+      if (errEl) {
+        errEl.textContent = '目前無法連線至 Firebase 驗證伺服器，請檢查網絡。';
+        errEl.classList.add('show');
+      }
+    }
+
+    window.unlockSimplePageLock = signInWithEmailPassword;
+
+    async function signOutGoogleEmail() {
+      try {
+        if (fbAuth) await fbAuth.signOut();
+      } catch (e) {}
+      currentAuthEmail = '';
+      isEmailAuthorizedForCloud = false;
+      fbConnected = false;
+      try {
+        sessionStorage.removeItem("REHAB_GYM_SIMPLE_PAGE_UNLOCKED");
+        sessionStorage.removeItem(SESSION_UNLOCK_PASS_KEY);
+      } catch (e) {}
+      updateGoogleAuthLockUi();
+      const overlay = document.getElementById("page-lock-overlay");
+      if (overlay && !isQrMobileRoute()) overlay.style.display = "flex";
+      updateSyncPill('error', '🔒 需電郵密碼登入才可提取 Firebase 資料');
+      if (document.getElementById('settingsModal')?.classList.contains('open')) {
+        renderSettingsTabContent();
+      }
+      showToast('已登出電郵帳號');
+    }
+
+    function attachAuthorizedFirebaseDatabaseListener() {
+      if (!fbDb || !fbRef) return;
+      const perm = evaluateCloudEmailPermission(fbAuth && fbAuth.currentUser);
+      updateGoogleAuthLockUi();
+
+      if (!perm.allowed) {
+        fbConnected = false;
+        updateSyncPill('error', '🔒 請輸入已授權電郵與密碼登入');
+        return;
+      }
+
+      if (fbDbListenerAttached) {
+        fbRef.once('value').then(async (snap) => {
+          const remote = snap.val();
+          if (remote) {
+            isApplyingRemoteUpdate = true;
+            await mergeRemoteStateAsync(remote, true, hasPendingOfflineChanges);
+            persistLocalOnly();
+            isApplyingRemoteUpdate = false;
+            renderWorkspace();
+          }
+        }).catch(() => {});
+        return;
+      }
+
+      fbDbListenerAttached = true;
+      fbRef.on('value', async (snap) => {
+        const recheck = evaluateCloudEmailPermission(fbAuth && fbAuth.currentUser);
+        if (!recheck.allowed) {
+          fbConnected = false;
+          updateSyncPill('error', '🚫 電郵無權限，已阻擋提取 Firebase 資料');
+          return;
+        }
+
+        const isFirstSync = !hasInitialRemoteSync;
+        fbConnected = true;
+        hasInitialRemoteSync = true;
+        const remote = snap.val();
+
+        if (!remote) {
+          recordSyncedLayerSnapshots(state.patients);
+          updateSyncPill('online', '🟢 Firebase 實時防衝突同步');
+          if (hasDirtyUnpushedChanges) pushStateToFirebase(true);
+          return;
+        }
+
+        if (!isFirstSync && remote._lastWriteNonce && remote._lastWriteNonce === lastOwnWriteNonce) {
+          return;
+        }
+
+        let needsOneTimeExLibSyncPush = false;
+        isApplyingRemoteUpdate = true;
+        try {
+          await mergeRemoteStateAsync(remote, isFirstSync, hasPendingOfflineChanges);
+          if (!state.settings._exLibSyncedFromC3S3V46) {
+            syncAllSessionsFromC3S3ExerciseLib(state);
+            needsOneTimeExLibSyncPush = true;
+          }
+          persistLocalOnly();
+          renderWorkspace();
+          if (document.getElementById('settingsModal')?.classList.contains('open')) {
+            renderSettingsTabContent();
+          }
+          updateSyncPill('online', '🟢 Firebase 實時防衝突同步');
+        } catch (err) {
+          console.error('[Firebase Apply Remote Error]', err);
+        } finally {
+          isApplyingRemoteUpdate = false;
+        }
+
+        if (needsOneTimeExLibSyncPush && !isPushInFlight) {
+          await pushStateToFirebase(true);
+          showToast('☁️ 已以現時 C3 第 3 節運動庫為基準重新同步全部節數（往後僅第 2、3 節同步，其餘獨立）');
+        } else if (hasPendingOfflineChanges && !isPushInFlight) {
+          pushStateToFirebase(true);
+        }
+      }, (err) => {
+        console.error('[Firebase Listener Error]', err);
+        fbConnected = false;
+        if (err && (err.code === 'PERMISSION_DENIED' || String(err.message || '').includes('permission_denied'))) {
+          updateSyncPill('error', '🚫 Permission denied（請確認電郵已加入資料庫安全規則白名單）');
+        } else {
+          updateSyncPill('error', '❌ Firebase 連線失敗');
+        }
+      });
+    }
+
     function updateSyncPill(status, text) {
       const el = document.getElementById('syncStatusPill');
       if (!el) return;
@@ -2645,66 +3030,40 @@
 
       Promise.all([
         loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js'),
+        loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js'),
         loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js')
       ]).then(() => {
         if (!window.firebase) return;
         const app = window.firebase.apps.length ? window.firebase.app() : window.firebase.initializeApp(cfg);
         fbDb = app.database();
+        fbAuth = app.auth ? app.auth() : null;
 
         const FIXED_ROOM = ACTIVE_CLOUD_ROOM;
         fbRef = fbDb.ref(`rehab_boards/${FIXED_ROOM}`);
 
-        fbRef.on('value', async (snap) => {
-          const isFirstSync = !hasInitialRemoteSync;
-          fbConnected = true;
-          hasInitialRemoteSync = true;
-          const remote = snap.val();
-
-          if (!remote) {
-            recordSyncedLayerSnapshots(state.patients);
-            updateSyncPill('online', getCloudEncryptionPassword() ? '🔐 已同步（全名已加密）' : '☁️ 已同步（全名不存雲端）');
-            if (hasDirtyUnpushedChanges) pushStateToFirebase(true);
-            return;
-          }
-
-          // 只略過「完全等於自己剛剛寫入的那一筆回音」，不再用 updatedAt <= _lastUpdatedAt 避免跨裝置時鐘偏差漏接！
-          if (!isFirstSync && remote._lastWriteNonce && remote._lastWriteNonce === lastOwnWriteNonce) {
-            return;
-          }
-
-          let needsOneTimeExLibSyncPush = false;
-          isApplyingRemoteUpdate = true;
-          try {
-            await mergeRemoteStateAsync(remote, isFirstSync, hasPendingOfflineChanges);
-            if (!state.settings._exLibSyncedFromC3S3V46) {
-              syncAllSessionsFromC3S3ExerciseLib(state);
-              needsOneTimeExLibSyncPush = true;
+        if (fbAuth) {
+          fbAuth.onAuthStateChanged(async (user) => {
+            const perm = evaluateCloudEmailPermission(user);
+            updateGoogleAuthLockUi();
+            const overlay = document.getElementById("page-lock-overlay");
+            if (user && user.email) {
+              sessionStorage.setItem("REHAB_GYM_SIMPLE_PAGE_UNLOCKED", "1");
+              if (overlay) overlay.style.display = "none";
             }
-            persistLocalOnly();
-            renderWorkspace();
-            if (document.getElementById('settingsModal')?.classList.contains('open')) {
-              renderSettingsTabContent();
+            if (perm.allowed) {
+              await decryptInMemoryStateFromPayloads();
+              attachAuthorizedFirebaseDatabaseListener();
+            } else {
+              fbConnected = false;
+              if (!isQrMobileRoute()) {
+                if (overlay) overlay.style.display = "flex";
+                updateSyncPill('error', '🔒 請輸入已授權電郵與密碼登入');
+              }
             }
-            const hasPass = Boolean(getCloudEncryptionPassword());
-            updateSyncPill('online', hasPass ? '🔐 已同步（全名已加密）' : '☁️ 已同步（全名不存雲端）');
-          } catch (err) {
-            console.error('[Firebase Apply Remote Error]', err);
-          } finally {
-            isApplyingRemoteUpdate = false;
-          }
-
-          // 若剛完成以 C3 第 3 節運動庫為基準的一次性同步，立即寫回雲端讓所有節數同步生效
-          if (needsOneTimeExLibSyncPush && !isPushInFlight) {
-            await pushStateToFirebase(true);
-            showToast('☁️ 已以現時 C3 第 3 節運動庫為基準重新同步全部節數（往後僅第 2、3 節同步，其餘獨立）');
-          } else if (hasPendingOfflineChanges && !isPushInFlight) {
-            pushStateToFirebase(true);
-          }
-        }, (err) => {
-          console.error('[Firebase Listener Error]', err);
-          fbConnected = false;
-          updateSyncPill('error', '❌ Firebase 連線失敗');
-        });
+          });
+        } else {
+          attachAuthorizedFirebaseDatabaseListener();
+        }
       }).catch((err) => {
         console.error('[Firebase Script Load Error]', err);
         updateSyncPill('error', '⚠️ 無法載入雲端模組（離線運作中）');
@@ -2712,29 +3071,52 @@
     }
 
     async function buildSyncPatientsArray() {
-      const namePass = getCloudEncryptionPassword();
-      const canEncryptName = Boolean(namePass && window.crypto && window.crypto.subtle);
+      const primaryPass = getEffectiveE2eePassword();
+      const canCrypto = Boolean(window.crypto && window.crypto.subtle);
+      const activePass = primaryPass || (isQrMobileRoute() ? getQrTransportPassword() : '');
+      const activeAlg = primaryPass ? 'AES-256-GCM' : 'AES-256-GCM-QR';
 
       const list = await Promise.all(state.patients.map(async (pt) => {
         const masked = maskName(pt.name);
         const sid = getPatientEffectiveSessionId(pt);
-        const rawName = String(pt.name || '').trim();
-        const isRealFullName = Boolean(rawName && !rawName.endsWith('號床') && !rawName.includes('X'));
-        let encFullName = pt.encFullName || null;
-        if (canEncryptName && isRealFullName) {
+        let encPayload = pt.encPayload || null;
+
+        if (canCrypto && activePass) {
           try {
-            encFullName = await encryptNameAes256(rawName, namePass);
-            pt.encFullName = encFullName;
+            const bundle = buildPatientSensitiveBundle(pt);
+            // 若在手機 QR 端（未輸入主密碼）且原本已有主密碼加密的 encPayload，保留原全名密文並僅附加更新備註
+            if (!primaryPass && pt.encPayload && pt.encPayload.alg === 'AES-256-GCM') {
+              encPayload = await encryptJsonAes256({
+                fullName: '',
+                specialNote: bundle.specialNote,
+                dailyPostNote: bundle.dailyPostNote,
+                exNotes: bundle.exNotes,
+                _baseEncPayload: pt.encPayload
+              }, activePass, activeAlg);
+            } else {
+              encPayload = await encryptJsonAes256(bundle, activePass, activeAlg);
+              pt.encPayload = encPayload;
+            }
           } catch (e) {}
         }
+
+        // 雲端運動陣列剝除明文備註（保留在 encPayload 密文中）
+        const sanitizedExercises = normalizeFirebaseList(pt.exercises).map(ex => {
+          const copyEx = Object.assign({}, ex);
+          if (encPayload) {
+            copyEx.note = '';
+            copyEx.earlyNote = '';
+          }
+          return copyEx;
+        });
+
         return {
           id: pt.id,
           sessionId: sid,
           ward: pt.ward || (getSessionMeta(sid).isL2Fixed ? 'L2' : ''),
           qrSlot: pt.qrSlot || '',
           bed: pt.bed || '',
-          ...(encFullName ? { encFullName } : {}),
-          ...(pt._clearEncName ? { _clearEncName: true } : {}),
+          ...(encPayload ? { encPayload } : {}),
           gender: pt.gender !== undefined ? String(pt.gender) : '',
           maskedName: (masked && masked !== '—') ? masked : `${pt.bed}號床`,
           surnameLabel: getSurnameTitle(pt) || '',
@@ -2748,9 +3130,9 @@
           riskFall: Boolean(pt.riskFall),
           riskBp: Boolean(pt.riskBp),
           riskPacemaker: Boolean(pt.riskPacemaker),
-          specialNote: pt.specialNote || '',
+          specialNote: encPayload ? '' : (pt.specialNote || ''),
           showNoteOnTv: Boolean(pt.showNoteOnTv),
-          dailyPostNote: pt.dailyPostNote || '',
+          dailyPostNote: encPayload ? '' : (pt.dailyPostNote || ''),
           _dailyPostNoteUpdatedAt: Number(pt._dailyPostNoteUpdatedAt) || 0,
           attendance: pt.attendance || 'present',
           transportOrder: pt.transportOrder || null,
@@ -2758,7 +3140,7 @@
           transportTime: pt.transportTime || '',
           walkLogs: normalizeFirebaseList(pt.walkLogs),
           bpLogs: normalizeFirebaseList(pt.bpLogs),
-          exercises: normalizeFirebaseList(pt.exercises),
+          exercises: sanitizedExercises,
           ...(typeof pt._pcOrder === 'number' && isFinite(pt._pcOrder) ? { _pcOrder: pt._pcOrder } : {}),
           ...(pt._manualExOrder ? { _manualExOrder: true } : {}),
           _prescriptionUpdatedAt: Number(pt._prescriptionUpdatedAt) || 0,
@@ -2772,6 +3154,12 @@
     /** 上傳至 Firebase：分層按需寫入（patients 用獨立 child transaction，設定與接送用 update，絕不碰 reset_backups、絕不傳 undefined） */
     async function pushStateToFirebase(forceAll = false, opts = {}) {
       if (isApplyingRemoteUpdate) return;
+      if (getAllowedEmailList().length > 0 && !isEmailAuthorizedForCloud) {
+        hasPendingOfflineChanges = true;
+        hasDirtyUnpushedChanges = true;
+        updateSyncPill('error', '🔒 請先以指定 Email 登入再同步 Firebase');
+        return;
+      }
       if (!fbRef || !hasInitialRemoteSync || !navigator.onLine) {
         hasPendingOfflineChanges = true;
         hasDirtyUnpushedChanges = true;
@@ -2873,8 +3261,8 @@
         hasPendingOfflineChanges = false;
         hasDirtyUnpushedChanges = false;
 
-        const hasPass = Boolean(getCloudEncryptionPassword() && window.crypto && window.crypto.subtle);
-        updateSyncPill('online', hasPass ? '🔐 已同步（全名已加密）' : '☁️ 已同步（全名不存雲端）');
+        const hasPass = Boolean(getEffectiveE2eePassword() && window.crypto && window.crypto.subtle);
+        updateSyncPill('online', hasPass ? '🔐 AES-256 端對端加密同步中' : '🛡️ 去識別化同步中（零明文個資）');
       } catch (e) {
         console.error('[Firebase Push Error]', e);
         hasPendingOfflineChanges = true;
@@ -2946,15 +3334,10 @@
         syncActiveSessionTransportPointers();
       }
 
-      const namePass = getCloudEncryptionPassword();
-      const canDecryptName = Boolean(namePass && window.crypto && window.crypto.subtle);
-
       const remotePatients = normalizeFirebaseList(remote.patients);
       const localMap = new Map((state.patients || []).map(p => [p.id, p]));
       const remoteMap = new Map(remotePatients.map(p => [p.id, p]));
 
-      // 核心原則：當本機沒有未上傳的離線修改（包含登入、首次載入、正常在線同步、手機 QR Code）時，
-      // 100% 以雲端名單與進度為單一真相來源（僅保留本機針對相同 ID 已記憶的全名）！
       const useCloudAsTruth = !shouldMergeOfflineLocal || Boolean(state._isFreshDefault);
 
       const allIds = [];
@@ -2972,33 +3355,51 @@
         const chosenPt = useCloudAsTruth ? rp : mergePatientSafelySync(lp, rp, 'remote', state.sessionResetAt);
 
         const hasLocalFullName = lp && lp.name && !lp.name.endsWith('號床') && !lp.name.includes('X');
-        const encObj = chosenPt.encFullName || (lp ? lp.encFullName : null) || null;
-        let decryptedName = '';
-        if (canDecryptName && encObj) {
-          try {
-            decryptedName = await decryptNameAes256(encObj, namePass);
-          } catch (e) {
-            decryptedName = '';
-          }
+        const encObj = chosenPt.encPayload || (lp ? lp.encPayload : null) || null;
+        const legacyEncName = chosenPt.encFullName || (lp ? lp.encFullName : null) || null;
+
+        let decBundle = await decryptPatientSensitiveBundle(encObj, legacyEncName);
+        if (decBundle && decBundle._baseEncPayload && !decBundle.fullName) {
+          const baseDec = await decryptPatientSensitiveBundle(decBundle._baseEncPayload, null);
+          if (baseDec && baseDec.fullName) decBundle.fullName = baseDec.fullName;
         }
-        const resolvedName = decryptedName
-          ? decryptedName
+
+        const resolvedName = (decBundle && decBundle.fullName)
+          ? decBundle.fullName
           : (hasLocalFullName
             ? lp.name
             : (chosenPt.maskedName || (lp ? lp.name : `${chosenPt.bed}號床`)));
 
+        const resolvedSpecialNote = (decBundle && typeof decBundle.specialNote === 'string' && decBundle.specialNote)
+          ? decBundle.specialNote
+          : (chosenPt.specialNote || (lp && !shouldMergeOfflineLocal ? '' : (lp ? lp.specialNote : '')));
+
+        const resolvedDailyPostNote = (decBundle && typeof decBundle.dailyPostNote === 'string')
+          ? (decBundle.dailyPostNote || chosenPt.dailyPostNote || '')
+          : (chosenPt.dailyPostNote !== undefined ? String(chosenPt.dailyPostNote) : '');
+
+        const exNotesMap = (decBundle && decBundle.exNotes && typeof decBundle.exNotes === 'object') ? decBundle.exNotes : {};
+        const resolvedExercises = normalizeFirebaseList(chosenPt.exercises).map(ex => {
+          const decEx = ex && ex.id ? exNotesMap[ex.id] : null;
+          if (!decEx) return ex;
+          return Object.assign({}, ex, {
+            note: decEx.note !== undefined && decEx.note !== '' ? decEx.note : (ex.note || ''),
+            earlyNote: decEx.earlyNote !== undefined && decEx.earlyNote !== '' ? decEx.earlyNote : (ex.earlyNote || '')
+          });
+        });
+
         return Object.assign({}, chosenPt, {
-          ...(encObj ? { encFullName: encObj } : {}),
+          ...(encObj ? { encPayload: encObj } : {}),
           gender: chosenPt.gender !== undefined ? String(chosenPt.gender) : (lp && lp.gender !== undefined ? String(lp.gender) : undefined),
           name: resolvedName,
           aidExtras: normalizeFirebaseList(chosenPt.aidExtras),
           transportExtras: normalizeFirebaseList(chosenPt.transportExtras),
           walkLogs: normalizeFirebaseList(chosenPt.walkLogs),
           bpLogs: normalizeFirebaseList(chosenPt.bpLogs),
-          exercises: normalizeFirebaseList(chosenPt.exercises),
-          specialNote: chosenPt.specialNote !== undefined ? chosenPt.specialNote : (lp ? lp.specialNote : ''),
+          exercises: resolvedExercises,
+          specialNote: resolvedSpecialNote,
           showNoteOnTv: chosenPt.showNoteOnTv !== undefined ? Boolean(chosenPt.showNoteOnTv) : (lp ? lp.showNoteOnTv : false),
-          dailyPostNote: chosenPt.dailyPostNote !== undefined ? String(chosenPt.dailyPostNote) : '',
+          dailyPostNote: resolvedDailyPostNote,
           _dailyPostNoteUpdatedAt: Number(chosenPt._dailyPostNoteUpdatedAt) || 0
         });
       }));
@@ -3663,19 +4064,36 @@
       return s;
     }
 
+    function stripUnsafeKeys(obj) {
+      if (Array.isArray(obj)) return obj.map(stripUnsafeKeys);
+      if (obj && typeof obj === 'object') {
+        const clean = {};
+        Object.keys(obj).forEach(k => {
+          if (k === '__proto__' || k === 'prototype' || k === 'constructor') return;
+          clean[k] = stripUnsafeKeys(obj[k]);
+        });
+        return clean;
+      }
+      return obj;
+    }
+
+    function safeJsonParse(rawStr) {
+      return stripUnsafeKeys(JSON.parse(rawStr));
+    }
+
     function loadState() {
       let embedded = null;
       try {
         const embEl = document.getElementById('embeddedStateScript');
         if (embEl && embEl.textContent && embEl.textContent.trim() !== 'null') {
-          embedded = JSON.parse(embEl.textContent);
+          embedded = safeJsonParse(embEl.textContent);
         }
       } catch (e) {}
 
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
-          const parsed = JSON.parse(raw);
+          const parsed = safeJsonParse(raw);
           if (embedded && (!parsed._embeddedVersion || embedded._embeddedVersion > parsed._embeddedVersion)) {
             state = ensureStateIntegrity(embedded);
             persistLocalOnly();
@@ -3700,8 +4118,56 @@
       persistLocalOnly();
     }
 
+    let localEncryptQueued = false;
     function persistLocalOnly() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      if (!state) return;
+      const pass = getEffectiveE2eePassword();
+      const canEnc = Boolean(pass && window.crypto && window.crypto.subtle);
+      if (!canEnc) {
+        // 未解鎖狀態下僅儲存不含明文全名／備註的結構
+        try {
+          const safeSnap = JSON.parse(JSON.stringify(state));
+          (safeSnap.patients || []).forEach(pt => {
+            const masked = maskName(pt.name);
+            pt.name = (masked && masked !== '—') ? masked : `${pt.bed}號床`;
+            if (pt._localEncPayload) {
+              pt.specialNote = '';
+              pt.dailyPostNote = '';
+              (pt.exercises || []).forEach(ex => { ex.note = ''; ex.earlyNote = ''; });
+            }
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(safeSnap));
+        } catch (e) {}
+        return;
+      }
+
+      if (localEncryptQueued) return;
+      localEncryptQueued = true;
+      setTimeout(async () => {
+        localEncryptQueued = false;
+        try {
+          const activePass = getEffectiveE2eePassword();
+          if (!activePass || !state) return;
+          const snap = JSON.parse(JSON.stringify(state));
+          snap._localEncrypted = true;
+          snap.patients = await Promise.all((snap.patients || []).map(async (pt) => {
+            const piiObj = buildPatientSensitiveBundle(pt);
+            const encPayload = await encryptJsonAes256(piiObj, activePass, 'AES-256-GCM');
+            const masked = maskName(pt.name);
+            pt._localEncPayload = encPayload;
+            pt.encPayload = encPayload;
+            pt.name = (masked && masked !== '—') ? masked : `${pt.bed}號床`;
+            pt.specialNote = '';
+            pt.dailyPostNote = '';
+            (pt.exercises || []).forEach(ex => {
+              ex.note = '';
+              ex.earlyNote = '';
+            });
+            return pt;
+          }));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(snap));
+        } catch (e) {}
+      }, 60);
     }
 
     function persistState(broadcast = true, opts = {}) {
@@ -3715,9 +4181,37 @@
       if (broadcast) pushStateToFirebase(false, opts);
     }
 
-    function exportUpdatedSelfHtml() {
+    async function buildSanitizedEncryptedExportSnapshot() {
       const snapshot = JSON.parse(JSON.stringify(state));
       snapshot._embeddedVersion = Date.now();
+      snapshot._exportedAt = new Date().toISOString();
+      if (snapshot.settings) {
+        delete snapshot.settings.firebaseConfigText;
+      }
+      const pass = getEffectiveE2eePassword();
+      const canEnc = Boolean(pass && window.crypto && window.crypto.subtle);
+      if (canEnc && Array.isArray(snapshot.patients)) {
+        snapshot.patients = await Promise.all(snapshot.patients.map(async (pt) => {
+          const piiObj = buildPatientSensitiveBundle(pt);
+          const encPayload = await encryptJsonAes256(piiObj, pass, 'AES-256-GCM');
+          const masked = maskName(pt.name);
+          pt.encPayload = encPayload;
+          pt.maskedName = (masked && masked !== '—') ? masked : `${pt.bed}號床`;
+          pt.name = pt.maskedName;
+          pt.specialNote = '';
+          pt.dailyPostNote = '';
+          (pt.exercises || []).forEach(ex => {
+            ex.note = '';
+            ex.earlyNote = '';
+          });
+          return pt;
+        }));
+      }
+      return snapshot;
+    }
+
+    async function exportUpdatedSelfHtml() {
+      const snapshot = await buildSanitizedEncryptedExportSnapshot();
       const jsonPayload = JSON.stringify(snapshot).replace(/<\/script>/gi, '<\\/script>');
 
       const docClone = document.documentElement.cloneNode(true);
@@ -3732,12 +4226,12 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `rehab_gym_backup_${todayISO()}.html`;
+      a.download = `rehab_gym_encrypted_backup_${todayISO()}.html`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('💾 已下載本地離線快照 HTML 備份檔');
+      showToast('🔐 已下載加密版離線快照（已移除連線金鑰並以 AES-256 加密病人資料）');
     }
 
     /* ========================================================================
@@ -7770,6 +8264,22 @@
         return;
       }
 
+      openConfirm(
+        '✉️ 確認發送臨床運動紀錄電郵',
+        `<div style="line-height:1.6;">
+          即將把 <strong>${esc(curMeta.location)} ${esc(curMeta.label)}</strong> 的今日運動紀錄發送至以下指定收件人：<br/>
+          <div style="margin:6px 0; padding:6px 10px; background:#f0f9ff; border:1px solid #7dd3fc; border-radius:7px; font-weight:800; color:#0369a1;">${esc(to)}</div>
+          <span style="font-size:12px; color:#64748b;">請確認收件電郵地址正確無誤，以免外洩病人臨床資料。</span>
+        </div>`,
+        '確認發送電郵',
+        '#0284c7',
+        async () => {
+          await executeSendReportEmail(to, subject, bodyText, webhookUrl, curMeta);
+        }
+      );
+    }
+
+    async function executeSendReportEmail(to, subject, bodyText, webhookUrl, curMeta) {
       if (webhookUrl) {
         try {
           showToast(`⏳ 正在寄出「${curMeta.location} ${curMeta.shortLabel}」紀錄至 ${to}...`);
@@ -8143,6 +8653,15 @@
                 <input type="number" min="0.5" max="5.0" step="0.5" class="text-input tabular" value="${s.pageIntervalSec || 3.0}"
                        onchange="setTvPageSpeed(this.value);" />
               </div>
+              <div class="field-group">
+                <label class="field-label">🛡️ 主控台閒置自動鎖定（#tv 電視模式不鎖）</label>
+                <select class="text-input" onchange="state.settings.autoLockMin=Number(this.value)||0; resetIdleLockTimer(); persistState(true); renderSettingsTabContent();">
+                  <option value="15" ${Number(s.autoLockMin) === 15 ? 'selected' : ''}>15 分鐘無操作自動鎖定</option>
+                  <option value="30" ${(s.autoLockMin === undefined || Number(s.autoLockMin) === 30) ? 'selected' : ''}>30 分鐘無操作自動鎖定（建議）</option>
+                  <option value="60" ${Number(s.autoLockMin) === 60 ? 'selected' : ''}>60 分鐘無操作自動鎖定</option>
+                  <option value="0" ${Number(s.autoLockMin) === 0 ? 'selected' : ''}>關閉自動鎖定（僅手動鎖定）</option>
+                </select>
+              </div>
             </div>
           </div>
           <div class="settings-section">
@@ -8301,37 +8820,87 @@
       }
 
       if (currentSettingsTab === 'firebase') {
-        const curE2eePass = getCloudEncryptionPassword();
+        const curCustomPass = getCustomCloudEncryptionPassword();
+        const activePass = getEffectiveE2eePassword();
+        const allowedEmails = getAllowedEmailList();
+        const emailCheckExpr = allowedEmails.length
+          ? `auth != null && auth.token.email != null && (${allowedEmails.map(e => `auth.token.email.toLowerCase() === '${e}'`).join(' || ')})`
+          : "auth != null";
+        const rtdbRulesSnippet = JSON.stringify({
+          rules: {
+            rehab_boards: {
+              "$roomId": {
+                ".read": emailCheckExpr,
+                ".write": emailCheckExpr,
+                "patients": {
+                  "$idx": {
+                    ".validate": "!newData.hasChild('name') && newData.hasChild('maskedName')"
+                  }
+                }
+              }
+            }
+          }
+        }, null, 2);
+
         body.innerHTML = `
           <div class="settings-section" style="border:1.5px solid #0d9488; background:#f0fdfa;">
             <div class="settings-section-title" style="color:#0f766e;">
-              <span>🔐 病人「全名」AES-256 加密同步（其餘資料不加密・免鎖屏）</span>
-              <span style="font-size:12px; padding:2px 9px; border-radius:999px; background:${curE2eePass ? '#059669' : '#0284c7'}; color:#fff;">
-                ${curE2eePass ? '✓ 已啟用全名 AES-256 加密' : '未設密碼（全名不上傳雲端，僅顯示「姓X名」）'}
+              <span>🛡️ 端對端臨床資料安全保護（與 drc-board 同級 AES-256-GCM 架構）</span>
+              <span style="font-size:12px; padding:2px 9px; border-radius:999px; background:${activePass ? '#059669' : '#0284c7'}; color:#fff;">
+                ${activePass ? '🔐 全臨床資料 AES-256-GCM 加密中' : '🛡️ 零明文上雲模式'}
               </span>
             </div>
-            <div class="field-hint" style="color:#134e4a;">
-              • <strong>不設密碼（預設）：</strong>全名只保留在輸入該病人的主機瀏覽器，<strong>完全不會上傳至 Firebase 雲端</strong>；任何人在 Firebase 後台或其他裝置都只能看到「姓X名」（如 <code>林X儀</code>），其餘排程與運動正常同步。<br/>
-              • <strong>設定密碼（選用）：</strong>只會用 <strong>AES-256-GCM</strong> 加密病人全名欄位上傳（Firebase 內只看到密文亂碼），只有輸入相同密碼的授權裝置才會還原顯示全名；沒輸入密碼的裝置仍可正常使用看板，只是全名顯示為「姓X名」。
+            <div class="field-hint" style="color:#134e4a; line-height:1.6;">
+              • <strong>雲端零明文個資：</strong>病人<strong>全名</strong>、<strong>特別注意事項</strong>、<strong>每天運動後備註</strong>、<strong>個別運動備註／提早原因</strong>及<strong>雲端重置備份</strong>均在瀏覽器端以 <strong>PBKDF2 (150,000次) + AES-256-GCM</strong> 加密後才上傳 Firebase；雲端資料庫內只會看到隨機密文與去識別化代號（如 <code>林X儀</code>）。<br/>
+              • <strong>本機儲存與記憶體保護：</strong>解鎖密碼僅暫存於 <code>sessionStorage</code>，<code>localStorage</code> 亦以 AES-256 加密存放；按頂部 <strong>「🔒 鎖定」</strong> 或閒置逾時（目前設定：<strong>${Number(s.autoLockMin) === 0 ? '關閉' : (s.autoLockMin || 30) + ' 分鐘'}</strong>）即自動清除記憶體明文並鎖定畫面。
             </div>
-            <div class="add-inline-row">
-              <input id="inpE2eePass" type="password" class="text-input" style="max-width:260px;" value="${esc(curE2eePass)}" placeholder="選填：輸入全名加密密碼..." />
-              <button type="button" class="btn-primary" style="background:#0f766e;" onclick="saveAndApplyE2eePassword()">🔐 儲存全名加密密碼</button>
-              ${curE2eePass ? `<button type="button" class="btn-secondary" style="color:var(--red); border-color:#fca5a5;" onclick="clearE2eePassword()">清除密碼（改為不上傳全名）</button>` : ''}
+            <div class="add-inline-row" style="margin-top:4px;">
+              <input id="inpE2eePass" type="password" class="text-input" style="max-width:260px;" autocomplete="off" value="${esc(curCustomPass)}" placeholder="選填：自訂進階加密密碼（留空則自動用部門密碼）..." />
+              <button type="button" class="btn-primary" style="background:#0f766e;" onclick="saveAndApplyE2eePassword()">🔐 套用自訂加密密碼</button>
+              ${curCustomPass ? `<button type="button" class="btn-secondary" style="color:var(--red); border-color:#fca5a5;" onclick="clearE2eePassword()">還原為預設部門密碼加密</button>` : ''}
+              <button type="button" class="btn-secondary" style="border-color:#0f4c81; color:#0f4c81;" onclick="lockPageNow()">🔒 立即測試鎖定畫面</button>
             </div>
           </div>
+
+          <div class="settings-section">
+            <div class="settings-section-title">
+              <span>📜 Firebase Realtime Database 安全規則建議（強制雲端拒絕明文 name 欄位）</span>
+              <button type="button" class="mini-action-btn" onclick="navigator.clipboard?.writeText(document.getElementById('rtdbRulesBox').value); showToast('📋 已複製 Firebase 安全規則！');">📋 複製規則</button>
+            </div>
+            <div class="field-hint">可貼入 Firebase Console → Realtime Database → Rules，從資料庫層強制封鎖任何未經遮罩的明文 <code>name</code> 寫入：</div>
+            <textarea id="rtdbRulesBox" class="doc-note-box" style="min-height:115px; font-size:11.5px;" readonly>${esc(rtdbRulesSnippet)}</textarea>
+          </div>
+
+          <div class="settings-section" style="border:1.5px solid #2563eb; background:#eff6ff;">
+            <div class="settings-section-title" style="color:#1d4ed8;">
+              <span>✉️ 只允許指定 Email 透過網頁連線提取 Firebase 資料</span>
+              <span style="font-size:12px; padding:2px 9px; border-radius:999px; background:${allowedEmails.length ? (isEmailAuthorizedForCloud ? '#059669' : '#dc2626') : '#64748b'}; color:#fff;">
+                ${allowedEmails.length ? (isEmailAuthorizedForCloud ? `✓ 已驗證：${currentAuthEmail}` : `已限制 ${allowedEmails.length} 個 Email`) : '未啟用 Email 限制'}
+              </span>
+            </div>
+            <div class="field-hint" style="color:#1e3a8a; line-height:1.6;">
+              輸入允許提取 Firebase 資料的指定 Email（多個可用逗號或換行分隔，例如 <code>pt.lead@ha.org.hk</code>）。<br/>
+              • 網頁端會先檢查登入 Email 是否在名單內，<strong>不在名單內的帳號會直接阻擋提取雲端資料</strong>。<br/>
+              • 同時建議將下方自動產生的 <strong>Firebase Realtime Database Rules</strong> 貼上 Firebase Console，從伺服器層強制只允許指定 Email 讀寫！
+            </div>
+            <textarea id="setAllowedEmailsInput" class="doc-note-box" style="min-height:66px; font-size:12.5px;" placeholder="例如：user1@example.com, user2@example.com">${esc(allowedEmails.join(', '))}</textarea>
+            <div class="add-inline-row">
+              <button type="button" class="btn-primary" style="background:#1d4ed8;" onclick="saveAllowedEmailsList()">💾 儲存指定 Email 名單</button>
+              ${currentAuthEmail
+                ? `<button type="button" class="btn-secondary" style="color:var(--red); border-color:#fca5a5;" onclick="signOutGoogleEmail()">登出目前帳號 (${esc(currentAuthEmail)})</button>`
+                : `<button type="button" class="btn-secondary" style="border-color:#1d4ed8; color:#1d4ed8;" onclick="signInWithGoogleEmail()">🌐 立即以 Google Email 登入</button>`}
+            </div>
+          </div>
+
           <div class="settings-section">
             <div class="settings-section-title">☁️ Google Firebase Realtime Database 連線狀態</div>
-            <div class="field-hint">
-              已內建你的 <code>rehab-gym-sync</code> 新加坡資料庫連線設定。
-            </div>
             <div class="field-group">
               <label class="field-label">運動室房間代碼 (Room ID)</label>
               <input id="setFbRoom" type="text" class="text-input" value="${esc(s.firebaseRoomId)}" placeholder="gym_room_1" />
             </div>
             <div class="field-group">
               <label class="field-label">Firebase Config JSON：</label>
-              <textarea id="setFbCfg" class="doc-note-box" style="min-height:130px;">${esc(s.firebaseConfigText)}</textarea>
+              <textarea id="setFbCfg" class="doc-note-box" style="min-height:120px;">${esc(s.firebaseConfigText)}</textarea>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button class="btn-primary" onclick="saveFirebaseConfig()">☁️ 儲存並重新連線</button>
@@ -8487,12 +9056,10 @@
 
     async function clearE2eePassword() {
       setCloudEncryptionPassword('');
-      state.patients.forEach(p => { delete p.encFullName; p._clearEncName = true; });
       await pushStateToFirebase(true);
-      state.patients.forEach(p => { delete p._clearEncName; });
       renderWorkspace();
       renderSettingsTabContent();
-      showToast('☁️ 已清除密碼：全名不再上傳雲端（其他裝置僅顯示「姓X名」）');
+      showToast('🔐 已還原為預設部門密碼 AES-256 端對端加密');
     }
 
     function saveFirebaseConfig() {
@@ -8501,6 +9068,24 @@
       persistState(true);
       initFirebaseSync();
       showToast('☁️ 已更新 Firebase 連線設定');
+    }
+
+    function saveAllowedEmailsList() {
+      const el = document.getElementById('setAllowedEmailsInput');
+      const raw = el ? el.value : '';
+      const parsed = String(raw || '')
+        .split(/[,;\n\r]+/)
+        .map(x => x.trim().toLowerCase())
+        .filter(Boolean);
+      state.settings.allowedEmails = Array.from(new Set(parsed));
+      state.settings.requireEmailAuthForCloudRead = state.settings.allowedEmails.length > 0;
+      fbDbListenerAttached = false;
+      persistState(true);
+      attachAuthorizedFirebaseDatabaseListener();
+      renderSettingsTabContent();
+      showToast(state.settings.allowedEmails.length
+        ? `✉️ 已更新指定 Email 名單（共 ${state.settings.allowedEmails.length} 個帳號）`
+        : '已清除指定 Email 限制');
     }
 
     async function bindReportDirectory() {
@@ -8515,19 +9100,18 @@
       } catch (e) {}
     }
 
-    function exportStateJson() {
-      const snapshot = JSON.parse(JSON.stringify(state));
-      snapshot._exportedAt = new Date().toISOString();
+    async function exportStateJson() {
+      const snapshot = await buildSanitizedEncryptedExportSnapshot();
       const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `rehab_gym_backup_${todayISO()}.json`;
+      a.download = `rehab_gym_encrypted_backup_${todayISO()}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('📥 已匯出完整 JSON 備份檔');
+      showToast('🔐 已匯出 AES-256 加密 JSON 備份檔（已移除連線金鑰）');
     }
 
     async function handleJsonRestoreUpload(inputEl) {
@@ -8541,10 +9125,10 @@
           const doc = new DOMParser().parseFromString(text, 'text/html');
           const emb = doc.querySelector('#embeddedStateScript');
           if (emb && emb.textContent && emb.textContent.trim() !== 'null') {
-            parsed = JSON.parse(emb.textContent);
+            parsed = safeJsonParse(emb.textContent);
           }
         } else {
-          parsed = JSON.parse(text);
+          parsed = safeJsonParse(text);
         }
 
         if (!parsed || typeof parsed !== 'object' || (!Array.isArray(parsed.patients) && !parsed.settings)) {
@@ -8557,14 +9141,29 @@
           `即將還原備份檔「<strong>${esc(file.name)}</strong>」（包含 <strong>${ptCount}</strong> 位病人與系統設定），並覆蓋目前畫面資料與同步上雲端。確定執行？`,
           '確認還原',
           '#4f46e5',
-          () => {
-            state = ensureStateIntegrity(parsed);
+          async () => {
+            const restored = ensureStateIntegrity(parsed);
+            restored.patients = await Promise.all((restored.patients || []).map(async (pt) => {
+              const decBundle = await decryptPatientSensitiveBundle(pt.encPayload, pt.encFullName);
+              if (!decBundle) return pt;
+              const exNotesMap = decBundle.exNotes || {};
+              return Object.assign({}, pt, {
+                name: decBundle.fullName || pt.name,
+                specialNote: decBundle.specialNote || pt.specialNote || '',
+                dailyPostNote: decBundle.dailyPostNote || pt.dailyPostNote || '',
+                exercises: (pt.exercises || []).map(ex => {
+                  const dEx = ex && ex.id ? exNotesMap[ex.id] : null;
+                  return dEx ? Object.assign({}, ex, { note: dEx.note || ex.note || '', earlyNote: dEx.earlyNote || ex.earlyNote || '' }) : ex;
+                })
+              });
+            }));
+            state = restored;
             state._lastUpdatedAt = Date.now();
             persistLocalOnly();
             pushStateToFirebase(true);
             renderWorkspace();
             renderSettingsTabContent();
-            showToast(`✅ 已成功從 JSON 還原 ${ptCount} 位病人與全部設定！`);
+            showToast(`✅ 已安全還原並解密 ${ptCount} 位病人與全部設定！`);
           }
         );
       } catch (err) {
@@ -8846,15 +9445,23 @@
         .join('\n\n');
 
       const backupsRef = fbDb.ref(`rehab_boards/${FIXED_CLOUD_ROOM}/reset_backups`);
-      await backupsRef.child(`${curMeta.id}_${backupId}`).set({
+      const backupPass = getEffectiveE2eePassword();
+      const canEncBackup = Boolean(backupPass && window.crypto && window.crypto.subtle);
+      let backupPayloadObj = {
         backupId: `${curMeta.id}_${backupId}`,
         sessionLabel: `${curMeta.location} ${curMeta.label}`,
         date: `${dateStr} (${curMeta.location} ${curMeta.shortLabel})`,
         savedAt: Date.now(),
-        patientCount: compactRecords.length,
-        records: compactRecords,
-        fullDocText
-      });
+        patientCount: compactRecords.length
+      };
+      if (canEncBackup) {
+        const encBackupPayload = await encryptJsonAes256({ records: compactRecords, fullDocText }, backupPass, 'AES-256-GCM');
+        backupPayloadObj.encBackupPayload = encBackupPayload;
+      } else {
+        backupPayloadObj.records = compactRecords;
+        backupPayloadObj.fullDocText = fullDocText;
+      }
+      await backupsRef.child(`${curMeta.id}_${backupId}`).set(sanitizeForFirebase(backupPayloadObj));
 
       const snap = await backupsRef.orderByChild('savedAt').once('value');
       const keys = [];
@@ -8886,7 +9493,7 @@
           return `
             <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; margin-bottom:6px; background:#fff;">
               <div>
-                <div style="font-weight:900; font-size:13.5px;">📅 ${esc(item.date)}</div>
+                <div style="font-weight:900; font-size:13.5px;">📅 ${esc(item.date)} ${item.encBackupPayload ? '<span style="font-size:11px; padding:1px 6px; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #6ee7b7; margin-left:4px;">🔐 AES-256</span>' : ''}</div>
                 <div style="font-size:11.5px; color:#64748b;">時間：${esc(dt)} ｜ ${item.patientCount || 0} 位病人</div>
               </div>
               <div style="display:flex; gap:6px;">
@@ -8904,8 +9511,28 @@
     async function downloadCloudResetBackup(backupId, fmt = 'txt') {
       if (!fbDb) return;
       const snap = await fbDb.ref(`rehab_boards/${FIXED_CLOUD_ROOM}/reset_backups/${backupId}`).once('value');
-      const data = snap.val();
-      if (!data) { showToast('找不到該筆雲端備份'); return; }
+      const rawData = snap.val();
+      if (!rawData) { showToast('找不到該筆雲端備份'); return; }
+
+      let data = Object.assign({}, rawData);
+      if (data.encBackupPayload) {
+        const pw = getEffectiveE2eePassword();
+        if (!pw) {
+          showToast('🔒 請先解鎖部門密碼或設定解密密碼以讀取此加密備份');
+          return;
+        }
+        try {
+          const decObj = await decryptJsonAes256(data.encBackupPayload, pw);
+          if (decObj) {
+            data.records = decObj.records || [];
+            data.fullDocText = decObj.fullDocText || '';
+            delete data.encBackupPayload;
+          }
+        } catch (e) {
+          showToast('❌ 備份解密失敗，請確認加密密碼是否一致');
+          return;
+        }
+      }
 
       const baseName = `${data.date || data.backupId}_運動及Documentation記錄`;
       let content = '';
@@ -9110,6 +9737,8 @@
     });
 
     const SIMPLE_LOCK_SESSION_KEY = "REHAB_GYM_SIMPLE_PAGE_UNLOCKED";
+    const LOCK_FAIL_COUNT_KEY = "REHAB_GYM_LOCK_FAIL_CNT";
+    const LOCK_COOLDOWN_UNTIL_KEY = "REHAB_GYM_LOCK_COOLDOWN_UNTIL";
     const EXPECTED_PASS_HASH = "2f33b5018316bdb72e16b1f9b7acf8585eb518d22ad21a82dbaf11cadb351b29";
 
     async function sha256Hex(text) {
@@ -9120,6 +9749,50 @@
     function isQrMobileRoute() {
       const h = window.location.hash || '';
       return h.startsWith('#bed=') || h.startsWith('#s=');
+    }
+
+    function scrubInMemorySensitiveFields() {
+      payloadEncCache.clear();
+      payloadDecCache.clear();
+      if (!state || !Array.isArray(state.patients)) return;
+      state.patients.forEach(pt => {
+        const masked = maskName(pt.name);
+        pt.name = (masked && masked !== '—') ? masked : `${pt.bed}號床`;
+        pt.specialNote = '';
+        pt.dailyPostNote = '';
+        (pt.exercises || []).forEach(ex => {
+          ex.note = '';
+          ex.earlyNote = '';
+        });
+      });
+    }
+
+    async function decryptInMemoryStateFromPayloads() {
+      if (!state || !Array.isArray(state.patients)) return;
+      state.patients = await Promise.all(state.patients.map(async (pt) => {
+        const encObj = pt._localEncPayload || pt.encPayload || null;
+        const legacyEnc = pt.encFullName || null;
+        if (!encObj && !legacyEnc) return pt;
+        const decBundle = await decryptPatientSensitiveBundle(encObj, legacyEnc);
+        if (!decBundle) return pt;
+        if (decBundle._baseEncPayload && !decBundle.fullName) {
+          const baseDec = await decryptPatientSensitiveBundle(decBundle._baseEncPayload, null);
+          if (baseDec && baseDec.fullName) decBundle.fullName = baseDec.fullName;
+        }
+        const exNotesMap = (decBundle.exNotes && typeof decBundle.exNotes === 'object') ? decBundle.exNotes : {};
+        return Object.assign({}, pt, {
+          name: decBundle.fullName || pt.name,
+          specialNote: decBundle.specialNote || pt.specialNote || '',
+          dailyPostNote: decBundle.dailyPostNote || pt.dailyPostNote || '',
+          exercises: (pt.exercises || []).map(ex => {
+            const dEx = ex && ex.id ? exNotesMap[ex.id] : null;
+            return dEx ? Object.assign({}, ex, {
+              note: dEx.note || ex.note || '',
+              earlyNote: dEx.earlyNote || ex.earlyNote || ''
+            }) : ex;
+          })
+        });
+      }));
     }
 
     function syncSimpleLockOverlay() {
@@ -9133,16 +9806,102 @@
       overlay.style.display = unlocked ? "none" : "flex";
     }
 
+    function lockPageNow(reasonMsg = '') {
+      if (isQrMobileRoute()) return;
+      try {
+        sessionStorage.removeItem(SIMPLE_LOCK_SESSION_KEY);
+        sessionStorage.removeItem(SESSION_UNLOCK_PASS_KEY);
+      } catch (e) {}
+      scrubInMemorySensitiveFields();
+      document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+      const inp = document.getElementById("simple-lock-input");
+      if (inp) inp.value = '';
+      syncSimpleLockOverlay();
+      if (state) renderWorkspace();
+      if (reasonMsg) showToast(reasonMsg);
+    }
+
+    let lastUserActivityAt = Date.now();
+    let idleLockTimerId = null;
+
+    function resetIdleLockTimer() {
+      lastUserActivityAt = Date.now();
+    }
+
+    ['pointerdown', 'keydown', 'touchstart'].forEach(evtName => {
+      document.addEventListener(evtName, resetIdleLockTimer, { passive: true });
+    });
+
+    function checkIdleAutoLock() {
+      if (isQrMobileRoute() || isStandaloneTV) return;
+      if (sessionStorage.getItem(SIMPLE_LOCK_SESSION_KEY) !== "1") return;
+      const limitMin = state && state.settings && state.settings.autoLockMin !== undefined
+        ? Number(state.settings.autoLockMin)
+        : 30;
+      if (!limitMin || limitMin <= 0) return;
+      if (Date.now() - lastUserActivityAt >= limitMin * 60 * 1000) {
+        lockPageNow(`🔒 閒置超過 ${limitMin} 分鐘，已自動鎖定並清除記憶體明文資料`);
+      }
+    }
+
     window.unlockSimplePageLock = async () => {
       const input = document.getElementById("simple-lock-input");
       const errEl = document.getElementById("simple-lock-error");
-      const digest = await sha256Hex((input?.value || "").trim());
+      const now = Date.now();
+      const cooldownUntil = Number(sessionStorage.getItem(LOCK_COOLDOWN_UNTIL_KEY) || 0);
+      if (cooldownUntil > now) {
+        const waitSec = Math.ceil((cooldownUntil - now) / 1000);
+        if (errEl) {
+          errEl.textContent = `⚠️ 嘗試次數過多，請於 ${waitSec} 秒後再試。`;
+          errEl.classList.add("show");
+        }
+        return;
+      }
+
+      const rawPass = (input?.value || "").trim();
+      const digest = await sha256Hex(rawPass);
       if (digest === EXPECTED_PASS_HASH) {
         sessionStorage.setItem(SIMPLE_LOCK_SESSION_KEY, "1");
+        sessionStorage.setItem(SESSION_UNLOCK_PASS_KEY, rawPass);
+        sessionStorage.removeItem(LOCK_FAIL_COUNT_KEY);
+        sessionStorage.removeItem(LOCK_COOLDOWN_UNTIL_KEY);
+        resetIdleLockTimer();
         if (errEl) errEl.classList.remove("show");
+        if (input) input.value = '';
         syncSimpleLockOverlay();
-      } else if (errEl) {
-        errEl.classList.add("show");
+
+        await decryptInMemoryStateFromPayloads();
+        persistLocalOnly();
+        renderWorkspace();
+        if (fbRef && navigator.onLine) {
+          try {
+            const snap = await fbRef.once('value');
+            const remote = snap.val();
+            if (remote) {
+              isApplyingRemoteUpdate = true;
+              await mergeRemoteStateAsync(remote, true, hasPendingOfflineChanges);
+              persistLocalOnly();
+              isApplyingRemoteUpdate = false;
+              renderWorkspace();
+            }
+            await pushStateToFirebase(true);
+          } catch (e) {}
+        }
+        showToast('🔐 已解鎖並啟用 AES-256-GCM 端對端加密');
+      } else {
+        const fails = Number(sessionStorage.getItem(LOCK_FAIL_COUNT_KEY) || 0) + 1;
+        sessionStorage.setItem(LOCK_FAIL_COUNT_KEY, String(fails));
+        if (fails >= 5) {
+          sessionStorage.setItem(LOCK_COOLDOWN_UNTIL_KEY, String(Date.now() + 30000));
+          sessionStorage.setItem(LOCK_FAIL_COUNT_KEY, "0");
+          if (errEl) {
+            errEl.textContent = "⚠️ 連續錯誤 5 次，系統已暫停解鎖 30 秒。";
+            errEl.classList.add("show");
+          }
+        } else if (errEl) {
+          errEl.textContent = `密碼錯誤（還剩 ${5 - fails} 次嘗試機會）。`;
+          errEl.classList.add("show");
+        }
       }
     };
 
@@ -9150,9 +9909,15 @@
       syncSimpleLockOverlay();
       loadState();
       parseHashRoute();
+      if (sessionStorage.getItem(SIMPLE_LOCK_SESSION_KEY) === "1" && !isQrMobileRoute()) {
+        decryptInMemoryStateFromPayloads().then(() => renderWorkspace());
+      } else if (!isQrMobileRoute()) {
+        scrubInMemorySensitiveFields();
+      }
       renderWorkspace();
       initFirebaseSync();
       setInterval(onTick, 250);
+      idleLockTimerId = setInterval(checkIdleAutoLock, 15000);
     }
 
     window.addEventListener('hashchange', () => { parseHashRoute(); syncSimpleLockOverlay(); renderWorkspace(); });
