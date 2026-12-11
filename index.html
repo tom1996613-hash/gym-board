@@ -2466,6 +2466,8 @@
         if (fallbackSrc[k] !== undefined) return fallbackSrc[k];
         return defVal;
       };
+      const bestNote = (localEx && String(localEx.note || '').trim()) || (remoteEx && String(remoteEx.note || '').trim()) || '';
+      const bestEarlyNote = (localEx && String(localEx.earlyNote || '').trim()) || (remoteEx && String(remoteEx.earlyNote || '').trim()) || '';
       const applyMeta = (base) => {
         const res = Object.assign({}, base, {
           name: pick('name', ''),
@@ -2474,7 +2476,8 @@
           countUp: Boolean(pick('countUp', false)),
           mustDo: Boolean(pick('mustDo', false)),
           isTemp: Boolean(pick('isTemp', false)),
-          note: pick('note', ''),
+          note: (metaSrc && String(metaSrc.note || '').trim()) || bestNote,
+          earlyNote: (metaSrc && String(metaSrc.earlyNote || '').trim()) || bestEarlyNote,
           schedule: pick('schedule', '每日')
         });
         ['targetSide', 'targetRegion', 'targetFinger', 'targetAspect', 'customDoc'].forEach(optKey => {
@@ -2689,8 +2692,8 @@
         console.error('[Firebase Online Reconnect Error]', e);
       }
     });
-    
-    let fbDb = null;
+
+    let fbDb
     let fbAuth = null;
     let fbRef = null;
     let fbConnected = false;
@@ -2698,7 +2701,7 @@
     let hasInitialRemoteSync = false;
     let currentAuthEmail = '';
     let isEmailAuthorizedForCloud = false;
-    let fbDbListenerAttached = false;
+    
 
     function getAllowedEmailList() {
       return [];
@@ -2772,68 +2775,115 @@
       }
     }
 
+    function setAuthErrorMsg(errEl, msg) {
+      if (!errEl) return;
+      errEl.textContent = msg;
+      errEl.classList.add('show');
+    }
+
+    function mapFirebaseAuthErrorMessage(err) {
+      const code = String((err && err.code) || '').toLowerCase();
+      if (code.includes('auth/invalid-credential') || code.includes('auth/wrong-password') || code.includes('auth/user-not-found') || code.includes('auth/invalid-login-credentials')) {
+        return '電郵或密碼錯誤（請確認 Firebase Authentication → Users 已建立 gym@gmail.com 且密碼正確）。';
+      }
+      if (code.includes('auth/operation-not-allowed')) {
+        return 'Firebase 尚未啟用「Email/Password」登入方式，請至 Firebase Console → Authentication → Sign-in method 啟用並儲存。';
+      }
+      if (code.includes('auth/invalid-email')) {
+        return '電郵格式不正確，請輸入有效的電郵地址。';
+      }
+      if (code.includes('auth/too-many-requests')) {
+        return '嘗試次數過多，請稍後再試一次。';
+      }
+      if (code.includes('auth/network-request-failed')) {
+        return '連線 Firebase 驗證伺服器失敗，請檢查網絡或防火牆／廣告阻擋器。';
+      }
+      return '登入失敗：' + ((err && (err.message || err.code)) || '請檢查 Firebase 設定');
+    }
+
+    async function ensureFirebaseAuthReady(timeoutMs = 6000) {
+      if (fbAuth && window.firebase && window.firebase.auth) return fbAuth;
+      if (typeof initFirebaseSync === 'function') {
+        initFirebaseSync();
+      }
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        if (fbAuth && window.firebase && window.firebase.auth) return fbAuth;
+        await new Promise(r => setTimeout(r, 150));
+      }
+      return fbAuth;
+    }
+
     async function signInWithEmailPassword() {
       const emailEl = document.getElementById('emailAuthPassInput');
       const pwdEl = document.getElementById('emailAuthPwdInput');
       const errEl = document.getElementById('simple-lock-error');
+      const btnEl = document.getElementById('simple-lock-btn');
       const email = (emailEl ? emailEl.value : '').trim().toLowerCase();
       const pwd = (pwdEl ? pwdEl.value : '').trim();
 
+      if (errEl) errEl.classList.remove('show');
+
       if (!email || !pwd) {
-        if (errEl) {
-          errEl.textContent = '請輸入電郵與密碼。';
-          errEl.classList.add('show');
-        }
+        setAuthErrorMsg(errEl, '請輸入電郵與密碼。');
         return;
       }
 
-      const allowlist = getAllowedEmailList();
-      if (allowlist.length > 0 && !allowlist.includes(email)) {
-        if (errEl) {
-          errEl.textContent = '此電郵不在允許存取名單內。';
-          errEl.classList.add('show');
-        }
+      if (!navigator.onLine) {
+        setAuthErrorMsg(errEl, '目前處於離線狀態，無法連線至 Firebase 登入。');
         return;
       }
 
-      if (!fbAuth && navigator.onLine) {
-        initFirebaseSync();
-        for (let i = 0; i < 20 && !fbAuth; i++) {
-          await new Promise(r => setTimeout(r, 150));
-        }
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '⏳ 驗證中...';
       }
 
-      if (fbAuth && navigator.onLine) {
-        try {
-          if (window.firebase && window.firebase.auth && window.firebase.auth.Auth) {
-            await fbAuth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
+      try {
+        const authInst = await ensureFirebaseAuthReady(7000);
+        if (!authInst) {
+          setAuthErrorMsg(errEl, '載入 Firebase 登入模組逾時，請重新整理網頁或檢查網絡連線。');
+          return;
+        }
+
+        if (window.firebase && window.firebase.auth && window.firebase.auth.Auth && authInst.setPersistence) {
+          try {
+            await authInst.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
+          } catch (pErr) {
+            console.warn('[Auth Persistence Warning]', pErr);
           }
-          await fbAuth.signInWithEmailAndPassword(email, pwd);
+        }
+
+        await authInst.signInWithEmailAndPassword(email, pwd);
+
+        try {
           sessionStorage.setItem("REHAB_GYM_SIMPLE_PAGE_UNLOCKED", "1");
           sessionStorage.setItem(SESSION_UNLOCK_PASS_KEY, pwd);
-          if (errEl) errEl.classList.remove("show");
-          if (pwdEl) pwdEl.value = '';
-          const overlay = document.getElementById("page-lock-overlay");
-          if (overlay) overlay.style.display = "none";
+        } catch (sErr) {}
+
+        if (errEl) errEl.classList.remove("show");
+        if (pwdEl) pwdEl.value = '';
+        const overlay = document.getElementById("page-lock-overlay");
+        if (overlay) overlay.style.display = "none";
+
+        try {
           await decryptInMemoryStateFromPayloads();
           persistLocalOnly();
-          renderWorkspace();
-          attachAuthorizedFirebaseDatabaseListener();
-          showToast('🟢 Firebase 實時防衝突同步');
-          return;
-        } catch (err) {
-          console.error('[Firebase Email SignIn Error]', err);
-          if (errEl) {
-            errEl.textContent = '電郵或密碼錯誤，請再試一次。';
-            errEl.classList.add('show');
-          }
-          return;
+        } catch (dErr) {
+          console.warn('[Decrypt Warning]', dErr);
         }
-      }
 
-      if (errEl) {
-        errEl.textContent = '目前無法連線至 Firebase 驗證伺服器，請檢查網絡。';
-        errEl.classList.add('show');
+        renderWorkspace();
+        attachAuthorizedFirebaseDatabaseListener();
+        showToast('🟢 Firebase 實時防衝突同步');
+      } catch (err) {
+        console.error('[Firebase Email SignIn Error]', err);
+        setAuthErrorMsg(errEl, mapFirebaseAuthErrorMessage(err));
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = '登入並同步資料';
+        }
       }
     }
 
@@ -3072,15 +3122,8 @@
           } catch (e) {}
         }
 
-        // 雲端運動陣列剝除明文備註（保留在 encPayload 密文中）
-        const sanitizedExercises = normalizeFirebaseList(pt.exercises).map(ex => {
-          const copyEx = Object.assign({}, ex);
-          if (encPayload) {
-            copyEx.note = '';
-            copyEx.earlyNote = '';
-          }
-          return copyEx;
-        });
+        // 保留運動備註與提早結束備註為一般同步欄位，方便各裝置直接同步
+        const sanitizedExercises = normalizeFirebaseList(pt.exercises).map(ex => Object.assign({}, ex));
 
         return {
           id: pt.id,
@@ -3104,7 +3147,7 @@
           riskPacemaker: Boolean(pt.riskPacemaker),
           specialNote: encPayload ? '' : (pt.specialNote || ''),
           showNoteOnTv: Boolean(pt.showNoteOnTv),
-          dailyPostNote: encPayload ? '' : (pt.dailyPostNote || ''),
+          dailyPostNote: pt.dailyPostNote || '',
           _dailyPostNoteUpdatedAt: Number(pt._dailyPostNoteUpdatedAt) || 0,
           attendance: pt.attendance || 'present',
           transportOrder: pt.transportOrder || null,
@@ -3346,19 +3389,35 @@
           ? decBundle.specialNote
           : (chosenPt.specialNote || (lp && !shouldMergeOfflineLocal ? '' : (lp ? lp.specialNote : '')));
 
-        const resolvedDailyPostNote = (decBundle && typeof decBundle.dailyPostNote === 'string')
-          ? (decBundle.dailyPostNote || chosenPt.dailyPostNote || '')
-          : (chosenPt.dailyPostNote !== undefined ? String(chosenPt.dailyPostNote) : '');
+        const localExMap = new Map(normalizeFirebaseList(lp && lp.exercises).map(e => [e && e.id, e]));
+        const lNoteUpd = Number(lp && lp._dailyPostNoteUpdatedAt) || 0;
+        const rNoteUpd = Number(chosenPt && chosenPt._dailyPostNoteUpdatedAt) || 0;
+        const decDailyNote = (decBundle && typeof decBundle.dailyPostNote === 'string') ? decBundle.dailyPostNote : '';
+        const rawChosenDailyNote = chosenPt.dailyPostNote !== undefined ? String(chosenPt.dailyPostNote) : '';
+        const localDailyNote = (lp && typeof lp.dailyPostNote === 'string') ? lp.dailyPostNote : '';
+
+        let resolvedDailyPostNote = decDailyNote || rawChosenDailyNote;
+        if (localDailyNote && (!resolvedDailyPostNote || (lNoteUpd > rNoteUpd && !decDailyNote))) {
+          resolvedDailyPostNote = localDailyNote;
+        }
 
         const exNotesMap = (decBundle && decBundle.exNotes && typeof decBundle.exNotes === 'object') ? decBundle.exNotes : {};
         const resolvedExercises = normalizeFirebaseList(chosenPt.exercises).map(ex => {
           const decEx = ex && ex.id ? exNotesMap[ex.id] : null;
-          if (!decEx) return ex;
+          const locEx = ex && ex.id ? localExMap.get(ex.id) : null;
+          const mergedNote = (decEx && decEx.note !== undefined && decEx.note !== '')
+            ? decEx.note
+            : ((ex && ex.note) || (locEx && locEx.note) || '');
+          const mergedEarlyNote = (decEx && decEx.earlyNote !== undefined && decEx.earlyNote !== '')
+            ? decEx.earlyNote
+            : ((ex && ex.earlyNote) || (locEx && locEx.earlyNote) || '');
           return Object.assign({}, ex, {
-            note: decEx.note !== undefined && decEx.note !== '' ? decEx.note : (ex.note || ''),
-            earlyNote: decEx.earlyNote !== undefined && decEx.earlyNote !== '' ? decEx.earlyNote : (ex.earlyNote || '')
+            note: mergedNote,
+            earlyNote: mergedEarlyNote
           });
         });
+
+        const resolvedNoteUpd = Math.max(lNoteUpd, rNoteUpd);
 
         return Object.assign({}, chosenPt, {
           ...(encObj ? { encPayload: encObj } : {}),
@@ -3372,7 +3431,7 @@
           specialNote: resolvedSpecialNote,
           showNoteOnTv: chosenPt.showNoteOnTv !== undefined ? Boolean(chosenPt.showNoteOnTv) : (lp ? lp.showNoteOnTv : false),
           dailyPostNote: resolvedDailyPostNote,
-          _dailyPostNoteUpdatedAt: Number(chosenPt._dailyPostNoteUpdatedAt) || 0
+          _dailyPostNoteUpdatedAt: resolvedNoteUpd
         });
       }));
 
@@ -4104,8 +4163,6 @@
             pt.name = (masked && masked !== '—') ? masked : `${pt.bed}號床`;
             if (pt._localEncPayload) {
               pt.specialNote = '';
-              pt.dailyPostNote = '';
-              (pt.exercises || []).forEach(ex => { ex.note = ''; ex.earlyNote = ''; });
             }
           });
           localStorage.setItem(STORAGE_KEY, JSON.stringify(safeSnap));
@@ -4130,11 +4187,6 @@
             pt.encPayload = encPayload;
             pt.name = (masked && masked !== '—') ? masked : `${pt.bed}號床`;
             pt.specialNote = '';
-            pt.dailyPostNote = '';
-            (pt.exercises || []).forEach(ex => {
-              ex.note = '';
-              ex.earlyNote = '';
-            });
             return pt;
           }));
           localStorage.setItem(STORAGE_KEY, JSON.stringify(snap));
@@ -4171,11 +4223,6 @@
           pt.maskedName = (masked && masked !== '—') ? masked : `${pt.bed}號床`;
           pt.name = pt.maskedName;
           pt.specialNote = '';
-          pt.dailyPostNote = '';
-          (pt.exercises || []).forEach(ex => {
-            ex.note = '';
-            ex.earlyNote = '';
-          });
           return pt;
         }));
       }
@@ -6301,6 +6348,7 @@
       const val = (document.getElementById('dailyPostNoteInput')?.value || '').trim();
       pt.dailyPostNote = val;
       pt._dailyPostNoteUpdatedAt = Date.now();
+      pt._prescriptionUpdatedAt = Math.max(Number(pt._prescriptionUpdatedAt) || 0, pt._dailyPostNoteUpdatedAt);
       closeModal('dailyNoteModal');
       persistState(true, { skipSettings: true });
       renderWorkspace();
@@ -9689,11 +9737,6 @@
         const masked = maskName(pt.name);
         pt.name = (masked && masked !== '—') ? masked : `${pt.bed}號床`;
         pt.specialNote = '';
-        pt.dailyPostNote = '';
-        (pt.exercises || []).forEach(ex => {
-          ex.note = '';
-          ex.earlyNote = '';
-        });
       });
     }
 
