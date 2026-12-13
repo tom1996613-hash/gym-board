@@ -8839,10 +8839,10 @@
         return;
       }
 
-      if (currentSettingsTab === 'firebase') {
+    if (currentSettingsTab === 'firebase') {
         const curCustomPass = getCustomCloudEncryptionPassword();
         const activePass = getEffectiveE2eePassword();
-        const emailCheckExpr = "auth != null && auth.token.email != null";
+        const emailCheckExpr = "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'gym@gmail.com'";
         const rtdbRulesSnippet = JSON.stringify({
           rules: {
             rehab_boards: {
