@@ -2464,6 +2464,8 @@
       const rReset = Number(remoteEx._resetAt) || 0;
       const lUpd = Number(localEx._updatedAt) || 0;
       const rUpd = Number(remoteEx._updatedAt) || 0;
+      const lNoteTs = Number(localEx._noteUpdatedAt) || lUpd;
+      const rNoteTs = Number(remoteEx._noteUpdatedAt) || rUpd;
 
       const metaSrc = preferMetaFrom === 'local' ? localEx : remoteEx;
       const fallbackSrc = preferMetaFrom === 'local' ? remoteEx : localEx;
@@ -2472,8 +2474,25 @@
         if (fallbackSrc[k] !== undefined) return fallbackSrc[k];
         return defVal;
       };
-      const bestNote = (localEx && String(localEx.note || '').trim()) || (remoteEx && String(remoteEx.note || '').trim()) || '';
-      const bestEarlyNote = (localEx && String(localEx.earlyNote || '').trim()) || (remoteEx && String(remoteEx.earlyNote || '').trim()) || '';
+
+      const resolveNoteStr = () => {
+        if (lNoteTs > rNoteTs && localEx.note !== undefined) return String(localEx.note);
+        if (rNoteTs > lNoteTs && remoteEx.note !== undefined) return String(remoteEx.note);
+        if (metaSrc && metaSrc.note !== undefined) return String(metaSrc.note);
+        if (fallbackSrc && fallbackSrc.note !== undefined) return String(fallbackSrc.note);
+        return '';
+      };
+
+      const resolveEarlyNoteStr = () => {
+        if (lReset > rUpd && localEx.status === 'pending') return '';
+        if (rReset > lUpd && remoteEx.status === 'pending') return '';
+        if (lUpd > rUpd && localEx.earlyNote !== undefined) return String(localEx.earlyNote);
+        if (rUpd > lUpd && remoteEx.earlyNote !== undefined) return String(remoteEx.earlyNote);
+        if (metaSrc && metaSrc.earlyNote !== undefined) return String(metaSrc.earlyNote);
+        if (fallbackSrc && fallbackSrc.earlyNote !== undefined) return String(fallbackSrc.earlyNote);
+        return '';
+      };
+
       const applyMeta = (base) => {
         const res = Object.assign({}, base, {
           name: pick('name', ''),
@@ -2482,8 +2501,9 @@
           countUp: Boolean(pick('countUp', false)),
           mustDo: Boolean(pick('mustDo', false)),
           isTemp: Boolean(pick('isTemp', false)),
-          note: (metaSrc && String(metaSrc.note || '').trim()) || bestNote,
-          earlyNote: (metaSrc && String(metaSrc.earlyNote || '').trim()) || bestEarlyNote,
+          note: resolveNoteStr(),
+          earlyNote: resolveEarlyNoteStr(),
+          _noteUpdatedAt: Math.max(lNoteTs, rNoteTs),
           schedule: pick('schedule', '每日')
         });
         ['targetSide', 'targetRegion', 'targetFinger', 'targetAspect', 'customDoc'].forEach(optKey => {
@@ -2498,11 +2518,17 @@
 
       if (rReset > lUpd && remoteEx.status === 'pending') {
         const res = applyMeta(remoteEx);
+        res.earlyNote = '';
+        res.earlyReason = '';
+        res.bpRecords = [];
         res.pastRecords = mergedPastRecords;
         return res;
       }
       if (lReset > rUpd && localEx.status === 'pending') {
         const res = applyMeta(localEx);
+        res.earlyNote = '';
+        res.earlyReason = '';
+        res.bpRecords = [];
         res.pastRecords = mergedPastRecords;
         return res;
       }
@@ -2629,9 +2655,17 @@
     }
 
     function mergePatientsListForTransaction(localPatients, remotePatients, deletedPatientIds, sessionResetAt) {
+      const delMap = (deletedPatientIds && typeof deletedPatientIds === 'object') ? deletedPatientIds : {};
       const rPts = normalizeFirebaseList(remotePatients);
       const lPts = normalizeFirebaseList(localPatients);
-      if (!rPts.length) return sanitizeForFirebase(lPts.filter(p => p && p.id && !(deletedPatientIds && deletedPatientIds[p.id])));
+      if (!rPts.length) {
+        return sanitizeForFirebase(lPts.filter(p => p && p.id && !delMap[p.id]).map(p => {
+          const copy = Object.assign({}, p);
+          delete copy._localPendingSync;
+          delete copy._clearEncName;
+          return copy;
+        }));
+      }
 
       const lMap = new Map(lPts.map(p => [p.id, p]));
       const rMap = new Map(rPts.map(p => [p.id, p]));
@@ -2642,10 +2676,14 @@
 
       const merged = [];
       allIds.forEach(id => {
-        if (deletedPatientIds && deletedPatientIds[id]) return;
-        merged.push(mergePatientSafelySync(lMap.get(id), rMap.get(id), 'local', sessionResetAt));
+        if (delMap[id]) return;
+        const mPt = mergePatientSafelySync(lMap.get(id), rMap.get(id), 'local', sessionResetAt);
+        if (mPt) {
+          delete mPt._clearEncName;
+          delete mPt._localPendingSync;
+          merged.push(mPt);
+        }
       });
-      merged.forEach(p => { if (p && p._clearEncName) delete p._clearEncName; });
       return sanitizeForFirebase(merged);
     }
 
@@ -3219,6 +3257,9 @@
     }
 
     /** 上傳至 Firebase：分層按需寫入（patients 用獨立 child transaction，設定與接送用 update，絕不碰 reset_backups、絕不傳 undefined） */
+    let queuedForceAllPush = false;
+
+    /** 上傳至 Firebase：單一原子根 Transaction 寫入（病人名單、重置時間戳、刪除名單、接送與設定一次過原子提交，絕不拆兩步觸發半成品快照） */
     async function pushStateToFirebase(forceAll = false, opts = {}) {
       if (isApplyingRemoteUpdate) return;
       if (getAllowedEmailList().length > 0 && !isEmailAuthorizedForCloud) {
@@ -3237,6 +3278,7 @@
       }
       if (isPushInFlight) {
         needsAnotherPush = true;
+        if (forceAll) queuedForceAllPush = true;
         return;
       }
       isPushInFlight = true;
@@ -3274,44 +3316,61 @@
         const cleanDeletedPatients = sanitizeForFirebase(state.deletedPatientIds || {}) || {};
         const cleanSessionResetAt = sanitizeForFirebase(state.sessionResetAt || {}) || {};
 
-        // 第 1 步：若有病人或運動異動，僅針對 patients 子節點執行原子安全合併（絕不影響 reset_backups 與 settings）
+        lastOwnWriteNonce = writeNonce;
         let committedPatients = syncPatients;
-        if (patientsChanged) {
-          const txResult = await fbRef.child('patients').transaction((remotePatients) => {
-            return mergePatientsListForTransaction(
+
+        const txResult = await fbRef.transaction((remoteRoot) => {
+          const cur = (remoteRoot && typeof remoteRoot === 'object') ? Object.assign({}, remoteRoot) : {};
+          const mergedDeleted = mergeTimestampMap(cur.deletedPatientIds, cleanDeletedPatients);
+          const mergedResetAt = mergeTimestampMap(cur.sessionResetAt, cleanSessionResetAt);
+
+          cur.updatedAt = now;
+          cur._lastWriteNonce = writeNonce;
+          cur._lastWriterId = CLIENT_INSTANCE_ID;
+          cur.deletedPatientIds = mergedDeleted;
+          cur.sessionResetAt = mergedResetAt;
+
+          if (settingsChanged) {
+            cur.settings = syncableSettings;
+          }
+          if (metaTransportChanged) {
+            cur.date = transportBundle.date;
+            cur.tvPageSize = transportBundle.tvPageSize;
+          }
+          if (changedSessionIds.length > 0) {
+            const nextSt = (cur.sessionTransportState && typeof cur.sessionTransportState === 'object')
+              ? Object.assign({}, cur.sessionTransportState)
+              : {};
+            changedSessionIds.forEach(sid => {
+              nextSt[sid] = (transportBundle.sessionTransportState && transportBundle.sessionTransportState[sid])
+                || { onDutyTransport: [], transportCounter: 0, observatoryStaff: '', transportSubs: [] };
+            });
+            cur.sessionTransportState = nextSt;
+          }
+          if (patientsChanged || !cur.patients) {
+            cur.patients = mergePatientsListForTransaction(
               syncPatients,
-              remotePatients,
-              cleanDeletedPatients,
-              cleanSessionResetAt
+              cur.patients,
+              mergedDeleted,
+              mergedResetAt
             );
-          });
-          if (txResult && txResult.committed && txResult.snapshot) {
-            committedPatients = normalizeFirebaseList(txResult.snapshot.val());
+          }
+          return sanitizeForFirebase(cur);
+        });
+
+        if (txResult && txResult.committed && txResult.snapshot) {
+          const val = txResult.snapshot.val() || {};
+          committedPatients = normalizeFirebaseList(val.patients);
+          if (val.deletedPatientIds && typeof val.deletedPatientIds === 'object') {
+            state.deletedPatientIds = Object.assign({}, val.deletedPatientIds);
+          }
+          if (val.sessionResetAt && typeof val.sessionResetAt === 'object') {
+            state.sessionResetAt = Object.assign({}, val.sessionResetAt);
           }
         }
 
-        // 第 2 步：以 fbRef.update() 按子路徑局部更新（每個病房／節數的助理獨立寫入自己的子路徑，絕不互相覆寫，絕不碰 reset_backups）
-        const patch = {
-          updatedAt: now,
-          _lastWriteNonce: writeNonce,
-          _lastWriterId: CLIENT_INSTANCE_ID
-        };
-        if (settingsChanged) patch.settings = syncableSettings;
-        if (metaTransportChanged) {
-          patch.date = transportBundle.date;
-          patch.tvPageSize = transportBundle.tvPageSize;
-        }
-        changedSessionIds.forEach(sid => {
-          patch[`sessionTransportState/${sid}`] = (transportBundle.sessionTransportState && transportBundle.sessionTransportState[sid])
-            || { onDutyTransport: [], transportCounter: 0, observatoryStaff: '', transportSubs: [] };
-        });
-        if (patientsChanged) {
-          patch.deletedPatientIds = cleanDeletedPatients;
-          patch.sessionResetAt = cleanSessionResetAt;
-        }
-
-        lastOwnWriteNonce = writeNonce;
-        await fbRef.update(sanitizeForFirebase(patch));
+        // 清除本機已成功上雲的新增待同步標記
+        (state.patients || []).forEach(p => { if (p && p._localPendingSync) delete p._localPendingSync; });
 
         state._lastUpdatedAt = now;
         if (skipSettings) {
@@ -3338,8 +3397,10 @@
       } finally {
         isPushInFlight = false;
         if (needsAnotherPush) {
+          const nextForce = queuedForceAllPush;
           needsAnotherPush = false;
-          pushStateToFirebase(false);
+          queuedForceAllPush = false;
+          pushStateToFirebase(nextForce);
         }
       }
     }
@@ -3349,13 +3410,10 @@
         migrateTouchFloorToStandingTraining(remote);
         normalizeExerciseCategoriesToZh(remote);
       }
+      const prevResetMap = Object.assign({}, (state.sessionResetAt && typeof state.sessionResetAt === 'object') ? state.sessionResetAt : {});
       state._lastUpdatedAt = Math.max(Number(state._lastUpdatedAt) || 0, Number(remote.updatedAt) || Date.now());
-      state.sessionResetAt = shouldMergeOfflineLocal
-        ? mergeTimestampMap(state.sessionResetAt, remote.sessionResetAt)
-        : Object.assign({}, (remote.sessionResetAt && typeof remote.sessionResetAt === 'object') ? remote.sessionResetAt : {});
-      state.deletedPatientIds = shouldMergeOfflineLocal
-        ? mergeTimestampMap(state.deletedPatientIds, remote.deletedPatientIds)
-        : Object.assign({}, (remote.deletedPatientIds && typeof remote.deletedPatientIds === 'object') ? remote.deletedPatientIds : {});
+      state.sessionResetAt = mergeTimestampMap(state.sessionResetAt, remote.sessionResetAt);
+      state.deletedPatientIds = mergeTimestampMap(state.deletedPatientIds, remote.deletedPatientIds);
 
       if (remote.date) state.date = remote.date;
       if (remote.tvPageSize !== undefined) state.tvPageSize = Number(remote.tvPageSize);
@@ -3405,21 +3463,47 @@
       const localMap = new Map((state.patients || []).map(p => [p.id, p]));
       const remoteMap = new Map(remotePatients.map(p => [p.id, p]));
 
-      const useCloudAsTruth = !shouldMergeOfflineLocal || Boolean(state._isFreshDefault);
-
+      const isFreshBoot = Boolean(state._isFreshDefault);
       const allIds = [];
       const seen = new Set();
       remotePatients.forEach(p => { if (p && p.id && !seen.has(p.id)) { seen.add(p.id); allIds.push(p.id); } });
-      if (!useCloudAsTruth) {
-        (state.patients || []).forEach(p => { if (p && p.id && !seen.has(p.id)) { seen.add(p.id); allIds.push(p.id); } });
+      // 永遠保留本機尚未刪除、且尚在排隊上雲的新增病人，避免併發快照覆蓋剛新增的病人
+      if (!isFreshBoot) {
+        (state.patients || []).forEach(p => {
+          if (p && p.id && !seen.has(p.id) && !(state.deletedPatientIds && state.deletedPatientIds[p.id])) {
+            seen.add(p.id);
+            allIds.push(p.id);
+          }
+        });
       }
       state._isFreshDefault = false;
 
       const activeIds = allIds.filter(id => !(state.deletedPatientIds && state.deletedPatientIds[id]));
+      let hasUnsyncedLocalPatients = false;
+
       state.patients = await Promise.all(activeIds.map(async (id) => {
         const lp = localMap.get(id);
         const rp = remoteMap.get(id);
-        const chosenPt = useCloudAsTruth ? rp : mergePatientSafelySync(lp, rp, 'remote', state.sessionResetAt);
+        if (lp && !rp) hasUnsyncedLocalPatients = true;
+
+        const sid = getPatientEffectiveSessionId(rp || lp);
+        const remoteResetAt = Number(state.sessionResetAt && state.sessionResetAt[sid]) || 0;
+        const prevLocalResetSeen = Number(lp && lp._lastSessionResetAt) || Number(prevResetMap[sid]) || 0;
+        const remoteHasNewerSessionReset = Boolean(rp && remoteResetAt > prevLocalResetSeen && (Number(rp._lastSessionResetAt) || 0) >= remoteResetAt);
+
+        let chosenPt;
+        if (!lp) {
+          chosenPt = rp;
+        } else if (!rp) {
+          chosenPt = lp;
+        } else if (remoteHasNewerSessionReset) {
+          // 另一網頁執行了「重置當日運動」，強制採用雲端重置後的狀態（保留常規處方與運動備註、清空今日完成/提早備註）
+          chosenPt = Object.assign({}, rp, { _lastSessionResetAt: remoteResetAt });
+        } else if (shouldMergeOfflineLocal || lp._localPendingSync) {
+          chosenPt = mergePatientSafelySync(lp, rp, 'remote', state.sessionResetAt);
+        } else {
+          chosenPt = mergePatientSafelySync(lp, rp, 'remote', state.sessionResetAt);
+        }
 
         const hasLocalFullName = lp && lp.name && !lp.name.endsWith('號床') && !lp.name.includes('X');
         const encObj = chosenPt.encPayload || (lp ? lp.encPayload : null) || null;
@@ -3439,7 +3523,7 @@
 
         const resolvedSpecialNote = (decBundle && typeof decBundle.specialNote === 'string' && decBundle.specialNote)
           ? decBundle.specialNote
-          : (chosenPt.specialNote || (lp && !shouldMergeOfflineLocal ? '' : (lp ? lp.specialNote : '')));
+          : (chosenPt.specialNote !== undefined ? chosenPt.specialNote : (lp ? (lp.specialNote || '') : ''));
 
         const localExMap = new Map(normalizeFirebaseList(lp && lp.exercises).map(e => [e && e.id, e]));
         const lNoteUpd = Number(lp && lp._dailyPostNoteUpdatedAt) || 0;
@@ -3448,28 +3532,36 @@
         const rawChosenDailyNote = chosenPt.dailyPostNote !== undefined ? String(chosenPt.dailyPostNote) : '';
         const localDailyNote = (lp && typeof lp.dailyPostNote === 'string') ? lp.dailyPostNote : '';
 
-        let resolvedDailyPostNote = decDailyNote || rawChosenDailyNote;
-        if (localDailyNote && (!resolvedDailyPostNote || (lNoteUpd > rNoteUpd && !decDailyNote))) {
+        let resolvedDailyPostNote = '';
+        if (remoteHasNewerSessionReset) {
+          resolvedDailyPostNote = decDailyNote || rawChosenDailyNote || '';
+        } else if (rNoteUpd > lNoteUpd) {
+          resolvedDailyPostNote = decDailyNote || rawChosenDailyNote || '';
+        } else if (lNoteUpd > rNoteUpd) {
           resolvedDailyPostNote = localDailyNote;
+        } else {
+          resolvedDailyPostNote = decDailyNote || rawChosenDailyNote || localDailyNote;
         }
 
         const exNotesMap = (decBundle && decBundle.exNotes && typeof decBundle.exNotes === 'object') ? decBundle.exNotes : {};
         const resolvedExercises = normalizeFirebaseList(chosenPt.exercises).map(ex => {
           const decEx = ex && ex.id ? exNotesMap[ex.id] : null;
           const locEx = ex && ex.id ? localExMap.get(ex.id) : null;
-          const mergedNote = (decEx && decEx.note !== undefined && decEx.note !== '')
+          const mergedNote = (decEx && decEx.note !== undefined)
             ? decEx.note
-            : ((ex && ex.note) || (locEx && locEx.note) || '');
-          const mergedEarlyNote = (decEx && decEx.earlyNote !== undefined && decEx.earlyNote !== '')
-            ? decEx.earlyNote
-            : ((ex && ex.earlyNote) || (locEx && locEx.earlyNote) || '');
+            : (ex && ex.note !== undefined ? ex.note : ((locEx && locEx.note) || ''));
+          const mergedEarlyNote = (remoteHasNewerSessionReset && ex.status === 'pending')
+            ? ''
+            : ((decEx && decEx.earlyNote !== undefined)
+              ? decEx.earlyNote
+              : (ex && ex.earlyNote !== undefined ? ex.earlyNote : ((locEx && locEx.earlyNote) || '')));
           return Object.assign({}, ex, {
             note: mergedNote,
             earlyNote: mergedEarlyNote
           });
         });
 
-        const resolvedNoteUpd = Math.max(lNoteUpd, rNoteUpd);
+        const resolvedNoteUpd = Math.max(lNoteUpd, rNoteUpd, remoteResetAt);
 
         return Object.assign({}, chosenPt, {
           ...(encObj ? { encPayload: encObj } : {}),
@@ -3490,25 +3582,47 @@
       state = ensureStateIntegrity(state);
       syncActiveSessionTransportPointers();
       recordSyncedLayerSnapshots(remotePatients);
+
+      if (hasUnsyncedLocalPatients) {
+        hasPendingOfflineChanges = true;
+        hasDirtyUnpushedChanges = true;
+      }
     }
 
     let syncChannel = null;
     try {
       if (typeof BroadcastChannel !== 'undefined') {
         syncChannel = new BroadcastChannel(CHANNEL_NAME);
-        syncChannel.onmessage = (evt) => {
+        syncChannel.onmessage = async (evt) => {
           if (evt.data && evt.data.type === 'SYNC_STATE' && evt.data.state) {
             state = ensureStateIntegrity(evt.data.state);
+            await decryptInMemoryStateFromPayloads();
+            recordSyncedLayerSnapshots(state.patients);
             renderWorkspace();
           }
         };
       }
     } catch (e) {}
 
-    window.addEventListener('storage', (evt) => {
+    window.addEventListener('storage', async (evt) => {
       if (evt.key === STORAGE_KEY && evt.newValue) {
         try {
-          state = ensureStateIntegrity(JSON.parse(evt.newValue));
+          const parsed = ensureStateIntegrity(JSON.parse(evt.newValue));
+          const curNameMap = new Map((state && state.patients || []).map(p => [p.id, p]));
+          parsed.patients = (parsed.patients || []).map(p => {
+            const prev = curNameMap.get(p.id);
+            if (!prev) return p;
+            const keepFullName = (p.name && (p.name.includes('X') || p.name.endsWith('號床')) && prev.name && !prev.name.includes('X') && !prev.name.endsWith('號床'))
+              ? prev.name
+              : p.name;
+            const keepSpecial = (!p.specialNote && p._localEncPayload && prev.specialNote)
+              ? prev.specialNote
+              : p.specialNote;
+            return Object.assign({}, p, { name: keepFullName, specialNote: keepSpecial });
+          });
+          state = parsed;
+          await decryptInMemoryStateFromPayloads();
+          recordSyncedLayerSnapshots(state.patients);
           renderWorkspace();
         } catch (e) {}
       }
@@ -7135,13 +7249,19 @@
       }
 
       if (!bed || !name) { showToast('請填寫床號與名稱'); return; }
+      const saveNow = Date.now();
       d.bed = bed; d.name = name;
       d.gender = d.gender !== undefined ? String(d.gender) : '';
       if (customT) d.therapist = customT;
       d.specialNote = document.getElementById('edSpecialNote').value.trim();
       d.showNoteOnTv = document.getElementById('edShowNoteTv').checked;
 
-      d._prescriptionUpdatedAt = Date.now();
+      d._prescriptionUpdatedAt = saveNow;
+      d._localPendingSync = true;
+      (d.exercises || []).forEach(ex => {
+        if (ex) ex._noteUpdatedAt = saveNow;
+      });
+
       if (uiCtx.editPatientId) {
         const idx = state.patients.findIndex(p => p.id === uiCtx.editPatientId);
         if (idx !== -1) {
@@ -7164,9 +7284,14 @@
           d._dailyPostNoteUpdatedAt = Number(cur._dailyPostNoteUpdatedAt) || 0;
           if (cur.encFullName && cur.name === d.name) d.encFullName = cur.encFullName;
           d._lastSessionResetAt = Number(cur._lastSessionResetAt) || 0;
+          d._createdAt = Number(cur._createdAt) || saveNow;
           state.patients[idx] = d;
         }
       } else {
+        d._createdAt = saveNow;
+        if (state.deletedPatientIds && state.deletedPatientIds[d.id]) {
+          delete state.deletedPatientIds[d.id];
+        }
         state.patients.push(d);
       }
 
@@ -9717,7 +9842,7 @@
             </ul>
           </div>
           <div style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:7px 11px; border-radius:8px; font-size:13px; font-weight:700;">
-            ✓ 所有系統設定頁內容（人員名單、運動項目庫、Email、場地節數、連線與加密設定）及所有病人名單與常規處方皆 100% 保留不受影響。
+            ✓ 所有系統設定頁內容（人員名單、運動項目庫、Email、場地節數、連線與加密設定）及所有病人名單與常規處方（含運動備註）皆 100% 保留並同步至所有網頁。
           </div>
         </div>`,
         '備份並重置本節運動',
@@ -9744,6 +9869,8 @@
           state.patients.forEach(pt => {
             if (getPatientEffectiveSessionId(pt) !== resetSid) return;
             pt._lastSessionResetAt = resetNow;
+            pt._prescriptionUpdatedAt = resetNow;
+            pt._localPendingSync = true;
             pt._deletedLogIds = {};
             pt.transportOrder = null;
             pt.transportStaff = '';
@@ -9752,12 +9879,13 @@
             pt.bpLogs = [];
             pt.dailyPostNote = '';
             pt._dailyPostNoteUpdatedAt = resetNow;
-            // 移除今日臨時加入的運動，保留所有常規處方並重設為未開始
+            // 移除今日臨時加入的運動，保留所有常規處方（含運動備註）並重設為未開始
             pt.exercises = (pt.exercises || []).filter(ex => !ex.isTemp);
             pt.exercises.forEach(ex => {
               ex.status = 'pending';
               ex._resetAt = resetNow;
               ex._updatedAt = resetNow;
+              ex._noteUpdatedAt = resetNow;
               ex.startStaffList = [];
               ex.endStaffList = [];
               ex.startedAt = null;
@@ -9776,7 +9904,7 @@
           state.settings = preservedSettings;
           persistState(true, { skipSettings: true });
           renderWorkspace();
-          showToast(`🔄 已備份並重置「${resetMeta.location} ${resetMeta.shortLabel}」，系統設定頁內容完整保留`);
+          showToast(`🔄 已備份並重置「${resetMeta.location} ${resetMeta.shortLabel}」，所有網頁已同步更新`);
         }
       );
     }
