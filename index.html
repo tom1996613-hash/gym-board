@@ -2343,6 +2343,15 @@
       return plain;
     }
 
+    function getMonotonicNow(...existingTimestamps) {
+      const maxExisting = existingTimestamps.reduce((mx, v) => Math.max(mx, Number(v) || 0), 0);
+      return Math.max(
+        Date.now(),
+        (Number(state && state._lastUpdatedAt) || 0) + 1,
+        maxExisting + 1
+      );
+    }
+
     function buildPatientSensitiveBundle(pt) {
       const rawName = String(pt.name || '').trim();
       const isRealFullName = Boolean(rawName && !rawName.endsWith('號床') && !rawName.includes('X'));
@@ -2351,7 +2360,7 @@
         if (!ex || !ex.id) return;
         const n = String(ex.note || '').trim();
         const en = String(ex.earlyNote || '').trim();
-        if (n || en) exNotes[ex.id] = { note: n, earlyNote: en };
+        exNotes[ex.id] = { note: n, earlyNote: en };
       });
       return {
         fullName: isRealFullName ? rawName : '',
@@ -2627,6 +2636,15 @@
         ? (localPt.encPayload || remotePt.encPayload || localPt.encFullName || remotePt.encFullName)
         : (remotePt.encPayload || localPt.encPayload || remotePt.encFullName || localPt.encFullName)) || null;
 
+      const lSpecialUpd = Number(localPt._specialNoteUpdatedAt) || lPresc;
+      const rSpecialUpd = Number(remotePt._specialNoteUpdatedAt) || rPresc;
+      let mergedSpecialNote = '';
+      if (lSpecialUpd > rSpecialUpd) mergedSpecialNote = localPt.specialNote || '';
+      else if (rSpecialUpd > lSpecialUpd) mergedSpecialNote = remotePt.specialNote || '';
+      else mergedSpecialNote = (preferMeta === 'local'
+        ? (localPt.specialNote !== undefined ? localPt.specialNote : (remotePt.specialNote || ''))
+        : (remotePt.specialNote !== undefined ? remotePt.specialNote : (localPt.specialNote || '')));
+
       const lNoteUpd = Number(localPt._dailyPostNoteUpdatedAt) || 0;
       const rNoteUpd = Number(remotePt._dailyPostNoteUpdatedAt) || 0;
       let mergedDailyPostNote = '';
@@ -2643,6 +2661,8 @@
       return Object.assign({}, base, {
         ...(encObj ? { encPayload: encObj } : {}),
         gender: resolvedGender,
+        specialNote: mergedSpecialNote,
+        _specialNoteUpdatedAt: Math.max(lSpecialUpd, rSpecialUpd),
         dailyPostNote: mergedDailyPostNote,
         _dailyPostNoteUpdatedAt: Math.max(lNoteUpd, rNoteUpd),
         _prescriptionUpdatedAt: Math.max(lPresc, rPresc),
@@ -3236,6 +3256,7 @@
           riskBp: Boolean(pt.riskBp),
           riskPacemaker: Boolean(pt.riskPacemaker),
           specialNote: encPayload ? '' : (pt.specialNote || ''),
+          _specialNoteUpdatedAt: Number(pt._specialNoteUpdatedAt) || Number(pt._prescriptionUpdatedAt) || 0,
           showNoteOnTv: Boolean(pt.showNoteOnTv),
           dailyPostNote: pt.dailyPostNote || '',
           _dailyPostNoteUpdatedAt: Number(pt._dailyPostNoteUpdatedAt) || 0,
@@ -3521,43 +3542,75 @@
             ? lp.name
             : (chosenPt.maskedName || (lp ? lp.name : `${chosenPt.bed}號床`)));
 
-        const resolvedSpecialNote = (decBundle && typeof decBundle.specialNote === 'string' && decBundle.specialNote)
-          ? decBundle.specialNote
-          : (chosenPt.specialNote !== undefined ? chosenPt.specialNote : (lp ? (lp.specialNote || '') : ''));
+        const lSpecialUpd = Number(lp && lp._specialNoteUpdatedAt) || Number(lp && lp._prescriptionUpdatedAt) || 0;
+        const rSpecialUpd = Number(chosenPt && chosenPt._specialNoteUpdatedAt) || Number(chosenPt && chosenPt._prescriptionUpdatedAt) || 0;
+        const hasDecSpecial = Boolean(decBundle && typeof decBundle.specialNote === 'string');
+        let resolvedSpecialNote = '';
+        if (lSpecialUpd > rSpecialUpd) {
+          resolvedSpecialNote = lp ? (lp.specialNote || '') : '';
+        } else if (hasDecSpecial) {
+          resolvedSpecialNote = decBundle.specialNote;
+        } else if (chosenPt.specialNote !== undefined) {
+          resolvedSpecialNote = String(chosenPt.specialNote || '');
+        } else {
+          resolvedSpecialNote = lp ? (lp.specialNote || '') : '';
+        }
 
         const localExMap = new Map(normalizeFirebaseList(lp && lp.exercises).map(e => [e && e.id, e]));
         const lNoteUpd = Number(lp && lp._dailyPostNoteUpdatedAt) || 0;
         const rNoteUpd = Number(chosenPt && chosenPt._dailyPostNoteUpdatedAt) || 0;
-        const decDailyNote = (decBundle && typeof decBundle.dailyPostNote === 'string') ? decBundle.dailyPostNote : '';
+        const hasDecDaily = Boolean(decBundle && typeof decBundle.dailyPostNote === 'string');
+        const decDailyNote = hasDecDaily ? decBundle.dailyPostNote : '';
         const rawChosenDailyNote = chosenPt.dailyPostNote !== undefined ? String(chosenPt.dailyPostNote) : '';
         const localDailyNote = (lp && typeof lp.dailyPostNote === 'string') ? lp.dailyPostNote : '';
 
         let resolvedDailyPostNote = '';
         if (remoteHasNewerSessionReset) {
-          resolvedDailyPostNote = decDailyNote || rawChosenDailyNote || '';
-        } else if (rNoteUpd > lNoteUpd) {
-          resolvedDailyPostNote = decDailyNote || rawChosenDailyNote || '';
+          resolvedDailyPostNote = '';
         } else if (lNoteUpd > rNoteUpd) {
           resolvedDailyPostNote = localDailyNote;
+        } else if (rNoteUpd > lNoteUpd) {
+          resolvedDailyPostNote = hasDecDaily ? decDailyNote : rawChosenDailyNote;
         } else {
-          resolvedDailyPostNote = decDailyNote || rawChosenDailyNote || localDailyNote;
+          resolvedDailyPostNote = hasDecDaily
+            ? decDailyNote
+            : (chosenPt.dailyPostNote !== undefined ? rawChosenDailyNote : localDailyNote);
         }
 
         const exNotesMap = (decBundle && decBundle.exNotes && typeof decBundle.exNotes === 'object') ? decBundle.exNotes : {};
         const resolvedExercises = normalizeFirebaseList(chosenPt.exercises).map(ex => {
           const decEx = ex && ex.id ? exNotesMap[ex.id] : null;
           const locEx = ex && ex.id ? localExMap.get(ex.id) : null;
-          const mergedNote = (decEx && decEx.note !== undefined)
-            ? decEx.note
-            : (ex && ex.note !== undefined ? ex.note : ((locEx && locEx.note) || ''));
-          const mergedEarlyNote = (remoteHasNewerSessionReset && ex.status === 'pending')
-            ? ''
-            : ((decEx && decEx.earlyNote !== undefined)
-              ? decEx.earlyNote
-              : (ex && ex.earlyNote !== undefined ? ex.earlyNote : ((locEx && locEx.earlyNote) || '')));
+          const lExNoteTs = Number(locEx && locEx._noteUpdatedAt) || Number(locEx && locEx._updatedAt) || 0;
+          const rExNoteTs = Number(ex && ex._noteUpdatedAt) || Number(ex && ex._updatedAt) || 0;
+
+          let mergedNote = '';
+          if (lExNoteTs > rExNoteTs && locEx && locEx.note !== undefined) {
+            mergedNote = String(locEx.note);
+          } else if (decEx && typeof decEx.note === 'string') {
+            mergedNote = decEx.note;
+          } else if (ex && ex.note !== undefined) {
+            mergedNote = String(ex.note);
+          } else {
+            mergedNote = (locEx && locEx.note) || '';
+          }
+
+          const isExReset = (remoteHasNewerSessionReset || (Number(ex && ex._resetAt) || 0) > (Number(locEx && locEx._updatedAt) || 0)) && ex.status === 'pending';
+          let mergedEarlyNote = '';
+          if (isExReset) {
+            mergedEarlyNote = '';
+          } else if (decEx && typeof decEx.earlyNote === 'string') {
+            mergedEarlyNote = decEx.earlyNote;
+          } else if (ex && ex.earlyNote !== undefined) {
+            mergedEarlyNote = String(ex.earlyNote);
+          } else {
+            mergedEarlyNote = (locEx && locEx.earlyNote) || '';
+          }
+
           return Object.assign({}, ex, {
             note: mergedNote,
-            earlyNote: mergedEarlyNote
+            earlyNote: mergedEarlyNote,
+            _noteUpdatedAt: Math.max(lExNoteTs, rExNoteTs)
           });
         });
 
@@ -3573,6 +3626,7 @@
           bpLogs: normalizeFirebaseList(chosenPt.bpLogs),
           exercises: resolvedExercises,
           specialNote: resolvedSpecialNote,
+          _specialNoteUpdatedAt: Math.max(lSpecialUpd, rSpecialUpd),
           showNoteOnTv: chosenPt.showNoteOnTv !== undefined ? Boolean(chosenPt.showNoteOnTv) : (lp ? lp.showNoteOnTv : false),
           dailyPostNote: resolvedDailyPostNote,
           _dailyPostNoteUpdatedAt: resolvedNoteUpd
@@ -3615,7 +3669,9 @@
             const keepFullName = (p.name && (p.name.includes('X') || p.name.endsWith('號床')) && prev.name && !prev.name.includes('X') && !prev.name.endsWith('號床'))
               ? prev.name
               : p.name;
-            const keepSpecial = (!p.specialNote && p._localEncPayload && prev.specialNote)
+            const pSpecTs = Number(p._specialNoteUpdatedAt) || Number(p._prescriptionUpdatedAt) || 0;
+            const prevSpecTs = Number(prev._specialNoteUpdatedAt) || Number(prev._prescriptionUpdatedAt) || 0;
+            const keepSpecial = (!p.specialNote && p._localEncPayload && prev.specialNote && pSpecTs <= prevSpecTs)
               ? prev.specialNote
               : p.specialNote;
             return Object.assign({}, p, { name: keepFullName, specialNote: keepSpecial });
@@ -6570,9 +6626,10 @@
       const pt = state.patients.find(p => p.id === dailyNotePtId);
       if (!pt) return;
       const val = (document.getElementById('dailyPostNoteInput')?.value || '').trim();
+      const ts = getMonotonicNow(pt._dailyPostNoteUpdatedAt, pt._prescriptionUpdatedAt);
       pt.dailyPostNote = val;
-      pt._dailyPostNoteUpdatedAt = Date.now();
-      pt._prescriptionUpdatedAt = Math.max(Number(pt._prescriptionUpdatedAt) || 0, pt._dailyPostNoteUpdatedAt);
+      pt._dailyPostNoteUpdatedAt = ts;
+      pt._prescriptionUpdatedAt = ts;
       closeModal('dailyNoteModal');
       persistState(true, { skipSettings: true });
       renderWorkspace();
@@ -7249,17 +7306,25 @@
       }
 
       if (!bed || !name) { showToast('請填寫床號與名稱'); return; }
-      const saveNow = Date.now();
+      const existingPt = uiCtx.editPatientId ? state.patients.find(p => p.id === uiCtx.editPatientId) : null;
+      const saveNow = getMonotonicNow(
+        existingPt && existingPt._prescriptionUpdatedAt,
+        existingPt && existingPt._specialNoteUpdatedAt,
+        existingPt && existingPt._dailyPostNoteUpdatedAt
+      );
       d.bed = bed; d.name = name;
       d.gender = d.gender !== undefined ? String(d.gender) : '';
       if (customT) d.therapist = customT;
       d.specialNote = document.getElementById('edSpecialNote').value.trim();
+      d._specialNoteUpdatedAt = saveNow;
       d.showNoteOnTv = document.getElementById('edShowNoteTv').checked;
 
       d._prescriptionUpdatedAt = saveNow;
       d._localPendingSync = true;
       (d.exercises || []).forEach(ex => {
-        if (ex) ex._noteUpdatedAt = saveNow;
+        if (ex) {
+          ex._noteUpdatedAt = getMonotonicNow(saveNow, ex._noteUpdatedAt, ex._updatedAt);
+        }
       });
 
       if (uiCtx.editPatientId) {
@@ -9415,11 +9480,14 @@
               const exNotesMap = decBundle.exNotes || {};
               return Object.assign({}, pt, {
                 name: decBundle.fullName || pt.name,
-                specialNote: decBundle.specialNote || pt.specialNote || '',
-                dailyPostNote: decBundle.dailyPostNote || pt.dailyPostNote || '',
+                specialNote: typeof decBundle.specialNote === 'string' ? decBundle.specialNote : (pt.specialNote || ''),
+                dailyPostNote: typeof decBundle.dailyPostNote === 'string' ? decBundle.dailyPostNote : (pt.dailyPostNote || ''),
                 exercises: (pt.exercises || []).map(ex => {
                   const dEx = ex && ex.id ? exNotesMap[ex.id] : null;
-                  return dEx ? Object.assign({}, ex, { note: dEx.note || ex.note || '', earlyNote: dEx.earlyNote || ex.earlyNote || '' }) : ex;
+                  return dEx ? Object.assign({}, ex, {
+                    note: typeof dEx.note === 'string' ? dEx.note : (ex.note || ''),
+                    earlyNote: typeof dEx.earlyNote === 'string' ? dEx.earlyNote : (ex.earlyNote || '')
+                  }) : ex;
                 })
               });
             }));
@@ -9855,7 +9923,20 @@
           } catch (e) {}
           const resetSid = getCurrentSessionId();
           const resetMeta = getSessionMeta(resetSid);
-          const resetNow = Date.now();
+          let maxSessionTs = Number(state.sessionResetAt && state.sessionResetAt[resetSid]) || 0;
+          state.patients.forEach(p => {
+            if (getPatientEffectiveSessionId(p) !== resetSid) return;
+            maxSessionTs = Math.max(
+              maxSessionTs,
+              Number(p._prescriptionUpdatedAt) || 0,
+              Number(p._dailyPostNoteUpdatedAt) || 0,
+              Number(p._specialNoteUpdatedAt) || 0
+            );
+            (p.exercises || []).forEach(ex => {
+              maxSessionTs = Math.max(maxSessionTs, Number(ex._updatedAt) || 0, Number(ex._noteUpdatedAt) || 0);
+            });
+          });
+          const resetNow = getMonotonicNow(maxSessionTs);
           if (!state.sessionResetAt || typeof state.sessionResetAt !== 'object') state.sessionResetAt = {};
           state.sessionResetAt[resetSid] = resetNow;
           state.date = todayISO();
@@ -10048,13 +10129,13 @@
         const exNotesMap = (decBundle.exNotes && typeof decBundle.exNotes === 'object') ? decBundle.exNotes : {};
         return Object.assign({}, pt, {
           name: decBundle.fullName || pt.name,
-          specialNote: decBundle.specialNote || pt.specialNote || '',
-          dailyPostNote: decBundle.dailyPostNote || pt.dailyPostNote || '',
+          specialNote: typeof decBundle.specialNote === 'string' ? decBundle.specialNote : (pt.specialNote || ''),
+          dailyPostNote: typeof decBundle.dailyPostNote === 'string' ? decBundle.dailyPostNote : (pt.dailyPostNote || ''),
           exercises: (pt.exercises || []).map(ex => {
             const dEx = ex && ex.id ? exNotesMap[ex.id] : null;
             return dEx ? Object.assign({}, ex, {
-              note: dEx.note || ex.note || '',
-              earlyNote: dEx.earlyNote || ex.earlyNote || ''
+              note: typeof dEx.note === 'string' ? dEx.note : (ex.note || ''),
+              earlyNote: typeof dEx.earlyNote === 'string' ? dEx.earlyNote : (ex.earlyNote || '')
             }) : ex;
           })
         });
