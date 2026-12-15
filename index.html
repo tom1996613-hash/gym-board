@@ -2711,10 +2711,12 @@
       }
     });
 
-    let fbDb
+    let fbDb = null;
     let fbAuth = null;
     let fbRef = null;
     let fbConnected = false;
+    let fbDbListenerAttached = false;
+    let qrCloudAuthBlocked = false;
     let isApplyingRemoteUpdate = false;
     let hasInitialRemoteSync = false;
     let currentAuthEmail = '';
@@ -2911,6 +2913,11 @@
       try {
         if (fbAuth) await fbAuth.signOut();
       } catch (e) {}
+      if (fbRef && fbDbListenerAttached) {
+        try { fbRef.off(); } catch (e) {}
+      }
+      fbDbListenerAttached = false;
+      hasInitialRemoteSync = false;
       currentAuthEmail = '';
       isEmailAuthorizedForCloud = false;
       fbConnected = false;
@@ -3091,13 +3098,40 @@
               if (overlay) overlay.style.display = "none";
             }
             if (perm.allowed) {
+              qrCloudAuthBlocked = false;
               await decryptInMemoryStateFromPayloads();
               attachAuthorizedFirebaseDatabaseListener();
             } else {
               fbConnected = false;
+              if (fbRef && fbDbListenerAttached) {
+                try { fbRef.off(); } catch (e) {}
+              }
+              fbDbListenerAttached = false;
               if (!isQrMobileRoute()) {
                 if (overlay) overlay.style.display = "flex";
                 updateSyncPill('error', '🔒 請輸入已授權電郵與密碼登入');
+              } else if (fbRef) {
+                // QR 手機路由：先嘗試讀取雲端（若規則要求登入則立即解除無限轉圈並顯示登入按鈕）
+                fbRef.once('value').then(async (snap) => {
+                  const remote = snap.val();
+                  hasInitialRemoteSync = true;
+                  fbConnected = true;
+                  qrCloudAuthBlocked = false;
+                  if (remote) {
+                    isApplyingRemoteUpdate = true;
+                    await mergeRemoteStateAsync(remote, true, hasPendingOfflineChanges);
+                    persistLocalOnly();
+                    isApplyingRemoteUpdate = false;
+                  }
+                  renderWorkspace();
+                }).catch((err) => {
+                  hasInitialRemoteSync = true;
+                  fbConnected = false;
+                  if (err && (err.code === 'PERMISSION_DENIED' || String(err.message || '').includes('permission_denied'))) {
+                    qrCloudAuthBlocked = true;
+                  }
+                  renderWorkspace();
+                });
               }
             }
           });
@@ -4860,6 +4894,15 @@
             <div class="mobile-bed-app" style="justify-content:center; align-items:center; text-align:center;">
               <div style="font-size:26px; font-weight:900; color:#38bdf8;">⏳ 正在從雲端同步 ${esc(headerCodeLabel)} ...</div>
               <div style="color:#94a3b8; font-size:14px;">請稍候 1–2 秒，連線完成後會自動顯示排程</div>
+            </div>
+          `;
+        }
+        if (qrCloudAuthBlocked) {
+          return `
+            <div class="mobile-bed-app" style="justify-content:center; align-items:center; text-align:center; gap:14px;">
+              <div style="font-size:24px; font-weight:900; color:#fbbf24;">🔒 雲端資料庫需先電郵登入</div>
+              <div style="color:#cbd5e1; font-size:14px; line-height:1.6;">由於資料庫已啟用電郵白名單保護，此手機瀏覽器需先登入一次授權電郵才可讀取 ${esc(headerCodeLabel)} 資料。</div>
+              <button type="button" class="btn-primary" style="padding:12px 20px; font-size:16px; background:#0d9488;" onclick="document.getElementById('page-lock-overlay').style.display='flex'">🔑 立即電郵登入</button>
             </div>
           `;
         }
@@ -9909,8 +9952,8 @@
       } catch (e) {}
       scrubInMemorySensitiveFields();
       document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
-      const inp = document.getElementById("simple-lock-input");
-      if (inp) inp.value = '';
+      const pwdInp = document.getElementById("emailAuthPwdInput");
+      if (pwdInp) pwdInp.value = '';
       syncSimpleLockOverlay();
       if (state) renderWorkspace();
       if (reasonMsg) showToast(reasonMsg);
@@ -9939,66 +9982,7 @@
       }
     }
 
-    window.unlockSimplePageLock = async () => {
-      const input = document.getElementById("simple-lock-input");
-      const errEl = document.getElementById("simple-lock-error");
-      const now = Date.now();
-      const cooldownUntil = Number(sessionStorage.getItem(LOCK_COOLDOWN_UNTIL_KEY) || 0);
-      if (cooldownUntil > now) {
-        const waitSec = Math.ceil((cooldownUntil - now) / 1000);
-        if (errEl) {
-          errEl.textContent = `⚠️ 嘗試次數過多，請於 ${waitSec} 秒後再試。`;
-          errEl.classList.add("show");
-        }
-        return;
-      }
-
-      const rawPass = (input?.value || "").trim();
-      const digest = await sha256Hex(rawPass);
-      if (digest === EXPECTED_PASS_HASH) {
-        sessionStorage.setItem(SIMPLE_LOCK_SESSION_KEY, "1");
-        sessionStorage.setItem(SESSION_UNLOCK_PASS_KEY, rawPass);
-        sessionStorage.removeItem(LOCK_FAIL_COUNT_KEY);
-        sessionStorage.removeItem(LOCK_COOLDOWN_UNTIL_KEY);
-        resetIdleLockTimer();
-        if (errEl) errEl.classList.remove("show");
-        if (input) input.value = '';
-        syncSimpleLockOverlay();
-
-        await decryptInMemoryStateFromPayloads();
-        persistLocalOnly();
-        renderWorkspace();
-        if (fbRef && navigator.onLine) {
-          try {
-            const snap = await fbRef.once('value');
-            const remote = snap.val();
-            if (remote) {
-              isApplyingRemoteUpdate = true;
-              await mergeRemoteStateAsync(remote, true, hasPendingOfflineChanges);
-              persistLocalOnly();
-              isApplyingRemoteUpdate = false;
-              renderWorkspace();
-            }
-            await pushStateToFirebase(true);
-          } catch (e) {}
-        }
-        showToast('🔐 已解鎖並啟用 AES-256-GCM 端對端加密');
-      } else {
-        const fails = Number(sessionStorage.getItem(LOCK_FAIL_COUNT_KEY) || 0) + 1;
-        sessionStorage.setItem(LOCK_FAIL_COUNT_KEY, String(fails));
-        if (fails >= 5) {
-          sessionStorage.setItem(LOCK_COOLDOWN_UNTIL_KEY, String(Date.now() + 30000));
-          sessionStorage.setItem(LOCK_FAIL_COUNT_KEY, "0");
-          if (errEl) {
-            errEl.textContent = "⚠️ 連續錯誤 5 次，系統已暫停解鎖 30 秒。";
-            errEl.classList.add("show");
-          }
-        } else if (errEl) {
-          errEl.textContent = `密碼錯誤（還剩 ${5 - fails} 次嘗試機會）。`;
-          errEl.classList.add("show");
-        }
-      }
-    };
+    window.unlockSimplePageLock = signInWithEmailPassword;
 
     function init() {
       syncSimpleLockOverlay();
